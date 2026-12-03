@@ -40,13 +40,7 @@ import {
 
 
 
-import type {
-
-  Editor,
-
-  JSONContent,
-
-} from "@tiptap/core"
+import type { Editor } from "@tiptap/core"
 
 
 
@@ -58,7 +52,8 @@ import { Markdown } from "@tiptap/markdown"
 
 import { StarterKit } from "@tiptap/starter-kit"
 
-import { Image } from "@tiptap/extension-image"
+import { WikiImage } from "@/components/tiptap-node/image-node/wiki-image"
+import { parseTiptapJson } from "@/lib/procedure-content"
 
 
 
@@ -261,6 +256,7 @@ import { useCursorVisibility } from "@/hooks/use-cursor-visibility"
 import {
 
   handleImageUpload,
+  IMAGE_FILE_TYPES,
 
   MAX_FILE_SIZE,
 
@@ -290,35 +286,7 @@ const SEARCH_AND_REPLACE_SCROLL_OPTIONS: ScrollIntoViewOptions = {
 
 
 
-const WikiImage = Image.extend({
 
-  addAttributes() {
-
-    return {
-
-      ...this.parent?.(),
-
-      align: {
-
-        default: "left",
-
-        parseHTML: (element) =>
-
-          element.getAttribute("data-align") || "left",
-
-        renderHTML: (attributes) => ({
-
-          "data-align": attributes.align,
-
-        }),
-
-      },
-
-    }
-
-  },
-
-})
 
 
 
@@ -327,54 +295,6 @@ const WikiImage = Image.extend({
    CONTEÚDO
 
    ========================================================= */
-
-
-
-function parseTiptapJson(
-
-  value: string
-
-): JSONContent | null {
-
-  if (!value) {
-
-    return null
-
-  }
-
-
-
-  try {
-
-    const parsed = JSON.parse(value)
-
-
-
-    if (
-
-      parsed &&
-
-      typeof parsed === "object" &&
-
-      parsed.type === "doc"
-
-    ) {
-
-      return parsed as JSONContent
-
-    }
-
-
-
-    return null
-
-  } catch {
-
-    return null
-
-  }
-
-}
 
 
 
@@ -2960,6 +2880,8 @@ interface SimpleEditorProps {
 
   (content: string) => void
 
+  onReady?: (content: string) => void
+
 }
 
 
@@ -2977,6 +2899,7 @@ export function SimpleEditor({
   value,
 
   onChange,
+  onReady,
 
 }: SimpleEditorProps) {
 
@@ -3047,6 +2970,8 @@ export function SimpleEditor({
     )
 
 
+
+  const [uploadError, setUploadError] = useState("")
 
   const initialContent =
 
@@ -3228,11 +3153,7 @@ export function SimpleEditor({
 
         ImageUploadNode.configure({
 
-          accept:
-
-            "image/*",
-
-
+          accept: IMAGE_FILE_TYPES.join(","),
 
           maxSize:
 
@@ -3246,23 +3167,11 @@ export function SimpleEditor({
 
 
 
-          upload:
-
-            handleImageUpload,
-
-
-
-          onError:
-
-            (error) =>
-
-              console.error(
-
-                "Upload failed:",
-
-                error
-
-              ),
+          upload: (...args) => {
+            setUploadError("")
+            return handleImageUpload(...args)
+          },
+          onError: (error) => setUploadError(error.message),
 
         }),
 
@@ -3335,6 +3244,12 @@ export function SimpleEditor({
         : {}),
 
 
+
+      onCreate: ({ editor }) => {
+        // Initialize automatic nodes before recording the document used for undo comparisons.
+        editor.view.dispatch(editor.state.tr.setMeta("preventUpdate", true))
+        onReady?.(JSON.stringify(editor.getJSON()))
+      },
 
       onUpdate: ({
 
@@ -3687,6 +3602,12 @@ export function SimpleEditor({
   return (
 
     <div className="simple-editor-wrapper">
+      {uploadError && (
+        <div className="simple-editor-upload-error" role="alert">
+          {uploadError}
+          <button type="button" onClick={() => setUploadError("")}>Fechar</button>
+        </div>
+      )}
 
       <style>
 

@@ -40,7 +40,8 @@ import {
 
 import { StarterKit } from "@tiptap/starter-kit";
 
-import { Image } from "@tiptap/extension-image";
+import { WikiImage } from "@/components/tiptap-node/image-node/wiki-image";
+import { parseTiptapJson, removeImageUploadNodes } from "@/lib/procedure-content";
 import { TableKit } from "@tiptap/extension-table";
 
 
@@ -122,44 +123,6 @@ import type {
 
 
 import styles from "./Procedure.module.css";
-
-
-
-
-
-function parseTiptapContent(content: string) {
-
-    try {
-
-        const parsed = JSON.parse(content);
-
-
-
-        if (
-
-            parsed &&
-
-            typeof parsed === "object" &&
-
-            parsed.type === "doc"
-
-        ) {
-
-            return parsed;
-
-        }
-
-
-
-        return null;
-
-    } catch {
-
-        return null;
-
-    }
-
-}
 
 
 
@@ -311,22 +274,6 @@ export function Procedure() {
 
 
 
-    const tiptapContent =
-
-        procedure
-
-            ? parseTiptapContent(
-
-                procedure.content
-
-            )
-
-            : null;
-
-
-
-
-
     const editor = useEditor({
 
         editable: false,
@@ -415,7 +362,7 @@ export function Procedure() {
 
 
 
-            Image,
+            WikiImage,
 
             TableKit,
 
@@ -433,15 +380,7 @@ export function Procedure() {
 
 
 
-        content:
-
-            tiptapContent ?? {
-
-                type: "doc",
-
-                content: [],
-
-            },
+        content: "",
 
     });
 
@@ -585,7 +524,7 @@ export function Procedure() {
 
         const content =
 
-            parseTiptapContent(
+            parseTiptapJson(
 
                 procedure.content
 
@@ -606,8 +545,7 @@ export function Procedure() {
 
 
         editor.commands.setContent(
-
-            content,
+            removeImageUploadNodes(content),
 
             {
 
@@ -789,7 +727,7 @@ export function Procedure() {
 
     const isTiptapContent =
 
-        parseTiptapContent(
+        parseTiptapJson(
 
             procedure.content
 

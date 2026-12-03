@@ -1,4 +1,5 @@
 import {
+    useCallback,
     useEffect,
     useRef,
     useState,
@@ -16,10 +17,14 @@ import {
 import {
     Link,
     Navigate,
+    useBlocker,
     useNavigate,
     useParams,
 } from "react-router";
 
+import { Dialog } from "@base-ui/react/dialog";
+
+import { hasPendingImageUpload, parseTiptapJson, removeImageUploadNodes } from "@/lib/procedure-content";
 import { SimpleEditor } from "@/components/tiptap-templates/simple/simple-editor";
 
 import {
@@ -67,10 +72,18 @@ function statusLabelToValue(
 
 export function ProcedureForm() {
     const { procedureId } = useParams();
+    return <ProcedureFormPage key={procedureId ?? "new"} procedureId={procedureId} />;
+}
 
+function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
     const navigate = useNavigate();
 
     const { hasRole } = useAuth();
+
+    const [savedForm, setSavedForm] = useState<ProcedureInput | null>(null);
+    const [initialEditorContent, setInitialEditorContent] = useState<string | null>(null);
+    const navigatingAfterSave = useRef(false);
+    const continueEditingRef = useRef<HTMLButtonElement>(null);
 
     const documentationCalloutRef =
         useRef<HTMLDivElement | null>(null);
@@ -130,6 +143,35 @@ export function ProcedureForm() {
         loadedFor !== loadKey;
 
 
+    const isDirty = !loading && savedForm !== null && (
+        form.title !== savedForm.title ||
+        form.description !== savedForm.description ||
+        form.status !== savedForm.status ||
+        form.departmentIds.length !== savedForm.departmentIds.length ||
+        form.departmentIds.some((id) => !savedForm.departmentIds.includes(id)) ||
+        (form.content !== savedForm.content && form.content !== initialEditorContent)
+    );
+
+    const shouldBlock = useCallback(
+        () => isDirty && !navigatingAfterSave.current,
+        [isDirty]
+    );
+    const blocker = useBlocker(shouldBlock);
+
+    useEffect(() => {
+        if (!isDirty) return;
+
+        function confirmUnload(event: BeforeUnloadEvent) {
+            if (!navigatingAfterSave.current) {
+                event.preventDefault();
+                event.returnValue = true;
+            }
+        }
+
+        window.addEventListener("beforeunload", confirmUnload);
+        return () => window.removeEventListener("beforeunload", confirmUnload);
+    }, [isDirty]);
+
     useEffect(() => {
         let ignore = false;
 
@@ -146,6 +188,7 @@ export function ProcedureForm() {
                     departmentsData
                 );
 
+                let initialForm = EMPTY_FORM;
                 if (procedureId) {
                     const procedure =
                         await getProcedureForEdit(
@@ -156,15 +199,17 @@ export function ProcedureForm() {
                         return;
                     }
 
-                    setForm({
+                    const content = parseTiptapJson(procedure.content);
+                    initialForm = {
                         title:
                             procedure.title,
 
                         description:
                             procedure.description,
 
-                        content:
-                            procedure.content,
+                        content: hasPendingImageUpload(content) && content
+                            ? JSON.stringify(removeImageUploadNodes(content))
+                            : procedure.content,
 
                         departmentIds:
                             procedure.departments.map(
@@ -176,14 +221,11 @@ export function ProcedureForm() {
                             statusLabelToValue(
                                 procedure.status
                             ),
-                    });
-                } else {
-                    setForm({
-                        ...EMPTY_FORM,
-                        departmentIds: [],
-                    });
+                    };
                 }
 
+                setForm(initialForm);
+                setSavedForm(initialForm);
                 setError("");
             } catch (error) {
                 console.error(
@@ -326,6 +368,12 @@ export function ProcedureForm() {
             React.FormEvent<HTMLFormElement>
     ) {
         event.preventDefault();
+        if (saving || !savedForm) return;
+
+        if (hasPendingImageUpload(parseTiptapJson(form.content))) {
+            setError("Conclua o envio das imagens ou remova os blocos de upload antes de salvar.");
+            return;
+        }
 
         if (
             form.departmentIds.length ===
@@ -357,19 +405,14 @@ export function ProcedureForm() {
                     );
             }
 
-            if (
-                form.status === 0
-            ) {
-                navigate(
-                    "/procedures/drafts"
-                );
-
-                return;
+            setSavedForm(form);
+            setInitialEditorContent(form.content);
+            navigatingAfterSave.current = true;
+            try {
+                navigate(form.status === 0 ? "/procedures/drafts" : `/procedures/${procedure.id}`);
+            } finally {
+                navigatingAfterSave.current = false;
             }
-
-            navigate(
-                `/procedures/${procedure.id}`
-            );
         } catch (error) {
             console.error(
                 "Erro ao salvar procedimento:",
@@ -428,6 +471,35 @@ export function ProcedureForm() {
 
     return (
         <div className={styles.page}>
+            <Dialog.Root
+                open={blocker.state === "blocked"}
+                onOpenChange={(open) => {
+                    if (!open && blocker.state === "blocked") blocker.reset();
+                }}
+            >
+                <Dialog.Portal>
+                    <Dialog.Backdrop className={styles.discardBackdrop} />
+                    <Dialog.Popup className={styles.discardDialog} initialFocus={continueEditingRef}>
+                        <Dialog.Title>Descartar alterações?</Dialog.Title>
+                        <Dialog.Description>
+                            Você possui alterações não salvas neste procedimento. Se sair agora, todas as alterações realizadas desde o último salvamento serão perdidas.
+                        </Dialog.Description>
+                        <div className={styles.discardActions}>
+                            <Dialog.Close ref={continueEditingRef} className={styles.cancelButton}>
+                                Continuar editando
+                            </Dialog.Close>
+                            <button
+                                type="button"
+                                className={styles.saveButton}
+                                disabled={saving}
+                                onClick={() => blocker.proceed?.()}
+                            >
+                                Descartar alterações
+                            </button>
+                        </div>
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
             <Link
                 to={
                     procedureId
@@ -518,6 +590,7 @@ export function ProcedureForm() {
 
 
             <form
+                inert={saving}
                 className={
                     styles.form
                 }
@@ -835,6 +908,7 @@ export function ProcedureForm() {
                         }
                     >
                         <SimpleEditor
+                            onReady={(content) => setInitialEditorContent((initial) => initial ?? content)}
                             value={
                                 form.content
                             }
@@ -887,7 +961,7 @@ export function ProcedureForm() {
                             styles.saveButton
                         }
                         disabled={
-                            saving
+                            saving || !savedForm
                         }
                     >
                         {saving

@@ -1,3 +1,4 @@
+import { IMAGE_UPLOAD_NODE } from "@/lib/procedure-content"
 import { mergeAttributes, Node } from "@tiptap/react"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 import { ImageUploadNode as ImageUploadNodeComponent } from "@/components/tiptap-node/image-upload-node/image-upload-node"
@@ -63,7 +64,7 @@ declare module "@tiptap/react" {
  * @see registry/tiptap-node/image-upload-node/image-upload-node
  */
 export const ImageUploadNode = Node.create<ImageUploadNodeOptions>({
-  name: "imageUpload",
+  name: IMAGE_UPLOAD_NODE,
 
   group: "block",
 
@@ -139,8 +140,8 @@ export const ImageUploadNode = Node.create<ImageUploadNodeOptions>({
 
         if (
           nodeAfter &&
-          nodeAfter.type.name === "imageUpload" &&
-          editor.isActive("imageUpload")
+          nodeAfter.type.name === IMAGE_UPLOAD_NODE &&
+          editor.isActive(IMAGE_UPLOAD_NODE)
         ) {
           const nodeEl = editor.view.nodeDOM(selection.$from.pos)
           if (nodeEl && nodeEl instanceof HTMLElement) {

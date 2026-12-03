@@ -364,13 +364,8 @@ export function selectionWithinConvertibleTypes(
   return false
 }
 
-/**
- * Handles image upload with progress tracking and abort capability
- * @param file The file to upload
- * @param onProgress Optional callback for tracking upload progress
- * @param abortSignal Optional AbortSignal for cancelling the upload
- * @returns Promise resolving to the URL of the uploaded image
- */
+export const IMAGE_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"]
+
 interface UploadImageResponse {
   url: string
 }
@@ -380,52 +375,62 @@ export const handleImageUpload = async (
   onProgress?: (event: { progress: number }) => void,
   abortSignal?: AbortSignal
 ): Promise<string> => {
-  if (!file) {
-    throw new Error("No file provided")
+  if (!file.size) {
+    throw new Error("Selecione uma imagem que não esteja vazia.")
   }
 
-  if (!file.type.startsWith("image/")) {
-    throw new Error("The selected file is not an image")
+  if (!IMAGE_FILE_TYPES.includes(file.type)) {
+    throw new Error("Formato de imagem não permitido. Use JPEG, PNG, WebP ou GIF.")
   }
 
   if (file.size > MAX_FILE_SIZE) {
-    throw new Error(
-      `File size exceeds maximum allowed (${MAX_FILE_SIZE / (1024 * 1024)}MB)`
-    )
+    throw new Error("A imagem deve possuir no máximo 5 MB.")
   }
 
-  if (abortSignal?.aborted) {
-    throw new Error("Upload cancelled")
-  }
+  abortSignal?.throwIfAborted()
 
   const formData = new FormData()
   formData.append("file", file)
 
-  onProgress?.({ progress: 0 })
+  try {
+    const { data } = await api.post<UploadImageResponse>(
+      "/arquivo/upload_image",
+      formData,
+      {
+        signal: abortSignal,
+        onUploadProgress: ({ loaded, total }) => {
+          if (total) {
+            onProgress?.({ progress: Math.min(99, Math.round((loaded / total) * 100)) })
+          }
+        },
+      }
+    )
 
-  const response = await api.post<UploadImageResponse>(
-    "/arquivo/upload_image",
-    formData,
-    {
-      signal: abortSignal,
-
-      onUploadProgress: (progressEvent) => {
-        if (!progressEvent.total) {
-          return
-        }
-
-        const progress = Math.round(
-          (progressEvent.loaded / progressEvent.total) * 100
-        )
-
-        onProgress?.({ progress })
-      },
+    // The API can see an internal host or scheme behind a reverse proxy.
+    const path = new URL(data.url, window.location.href).pathname
+    const match = /\/arquivo\/image\/([a-f0-9]{32}\.(?:jpe?g|png|webp|gif))$/i.exec(path)
+    if (!match) {
+      throw new Error("Resposta de upload inválida.")
     }
-  )
 
-  onProgress?.({ progress: 100 })
+    const image = new Image()
+    const url = new URL(api.getUri({ url: `/arquivo/image/${match[1]}` }), window.location.href).href
+    const cancel = () => image.removeAttribute("src")
+    abortSignal?.throwIfAborted()
+    abortSignal?.addEventListener("abort", cancel, { once: true })
+    try {
+      image.src = url
+      await image.decode()
+      abortSignal?.throwIfAborted()
+    } finally {
+      abortSignal?.removeEventListener("abort", cancel)
+    }
 
-  return response.data.url
+    onProgress?.({ progress: 100 })
+    return url
+  } catch {
+    throw new Error("Não foi possível carregar a imagem. Remova o arquivo e tente novamente.")
+  }
 }
 
 type ProtocolOptions = {
