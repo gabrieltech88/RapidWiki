@@ -178,3 +178,14 @@ Ao finalizar, informe em português:
 
 Não declare que uma alteração foi testada quando isso
 não tiver ocorrido.
+
+## 12. Build de produção
+
+- Toda alteração no código-fonte que afete a aplicação em produção deve ser acompanhada de um novo build.
+- Antes do build, configure a variável de ambiente que define a URL da API.
+- Comente a configuração que utiliza a URL local e descomente a que utiliza o caminho relativo `/app/v1`.
+- Preserve as demais variáveis de ambiente.
+- Execute o comando de build definido no `package.json` e verifique se a compilação foi concluída com sucesso.
+- Inclua os artefatos atualizados do diretório `dist` no commit e nunca restaure os artefatos anteriores após gerar um novo build.
+- Garanta que os artefatos correspondam exclusivamente ao código-fonte destinado à entrega.
+- Alterações exclusivamente documentais dispensam um novo build.
