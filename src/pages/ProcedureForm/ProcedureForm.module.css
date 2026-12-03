@@ -1116,3 +1116,39 @@
             200px;
     }
 }
+.discardBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    background: rgb(0 0 0 / 55%);
+}
+
+.discardDialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 1101;
+    width: min(32rem, calc(100% - 2 * var(--spacing-md)));
+    max-height: calc(100dvh - 2 * var(--spacing-md));
+    overflow: auto;
+    transform: translate(-50%, -50%);
+    padding: var(--spacing-lg);
+}
+
+.discardDialog h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.discardDialog p {
+    margin: var(--spacing-sm) 0 var(--spacing-lg);
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+}
+
+.discardActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--spacing-sm);
+}

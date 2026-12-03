@@ -1,12 +1,12 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { NodeViewProps } from "@tiptap/react"
 import { NodeViewWrapper } from "@tiptap/react"
 import { Button } from "@/components/tiptap-ui-primitive/button"
 import { CloseIcon } from "@/components/tiptap-icons/close-icon"
 import "@/components/tiptap-node/image-upload-node/image-upload-node.scss"
-import { focusNextNode, isValidPosition } from "@/lib/tiptap-utils"
+import { isValidPosition } from "@/lib/tiptap-utils"
 
 export interface FileItem {
   /**
@@ -26,17 +26,6 @@ export interface FileItem {
    * @default "uploading"
    */
   status: "uploading" | "success" | "error"
-
-  /**
-   * URL to the uploaded file, available after successful upload
-   * @optional
-   */
-  url?: string
-  /**
-   * Controller that can be used to abort the upload process
-   * @optional
-   */
-  abortController?: AbortController
 }
 
 export interface UploadOptions {
@@ -84,25 +73,37 @@ export interface UploadOptions {
  */
 function useFileUpload(options: UploadOptions) {
   const [fileItems, setFileItems] = useState<FileItem[]>([])
+  const controllers = useRef(new Map<string, AbortController>())
+  const nextFileId = useRef(0)
+  const uploading = useRef(false)
 
-  const uploadFile = async (file: File): Promise<string | null> => {
+  useEffect(() => {
+    const activeControllers = controllers.current
+    return () => {
+      activeControllers.forEach((controller) => controller.abort())
+      activeControllers.clear()
+    }
+  }, [])
+
+  const uploadFile = async (file: File): Promise<{ url: string; file: File; signal: AbortSignal } | null> => {
     if (file.size > options.maxSize) {
       const error = new Error(
-        `File size exceeds maximum allowed (${options.maxSize / 1024 / 1024}MB)`
+        `A imagem deve possuir no máximo ${options.maxSize / 1024 / 1024} MB.`
       )
       options.onError?.(error)
       return null
     }
 
     const abortController = new AbortController()
-    const fileId = crypto.randomUUID()
+    const fileId = String(nextFileId.current)
+    nextFileId.current += 1
+    controllers.current.set(fileId, abortController)
 
     const newFileItem: FileItem = {
       id: fileId,
       file,
       progress: 0,
       status: "uploading",
-      abortController,
     }
 
     setFileItems((prev) => [...prev, newFileItem])
@@ -130,12 +131,12 @@ function useFileUpload(options: UploadOptions) {
         setFileItems((prev) =>
           prev.map((item) =>
             item.id === fileId
-              ? { ...item, status: "success", url, progress: 100 }
+              ? { ...item, status: "success", progress: 100 }
               : item
           )
         )
         options.onSuccess?.(url)
-        return url
+        return { url, file, signal: abortController.signal }
       }
 
       return null
@@ -156,51 +157,39 @@ function useFileUpload(options: UploadOptions) {
     }
   }
 
-  const uploadFiles = async (files: File[]): Promise<string[]> => {
+  const uploadFiles = async (files: File[]) => {
+    if (uploading.current) return []
     if (!files || files.length === 0) {
-      options.onError?.(new Error("No files to upload"))
+      options.onError?.(new Error("Selecione uma imagem para enviar."))
       return []
     }
 
     if (options.limit && files.length > options.limit) {
       options.onError?.(
         new Error(
-          `Maximum ${options.limit} file${options.limit === 1 ? "" : "s"} allowed`
+          `Selecione no máximo ${options.limit} imagens por envio.`
         )
       )
       return []
     }
 
-    // Upload all files concurrently
-    const uploadPromises = files.map((file) => uploadFile(file))
-    const results = await Promise.all(uploadPromises)
-
-    // Filter out null results (failed uploads)
-    return results.filter((url): url is string => url !== null)
+    uploading.current = true
+    try {
+      const results = await Promise.all(files.map(uploadFile))
+      return results.filter((result) => result !== null).filter(({ signal }) => !signal.aborted)
+    } finally {
+      controllers.current.clear()
+      uploading.current = false
+    }
   }
 
   const removeFileItem = (fileId: string) => {
-    setFileItems((prev) => {
-      const fileToRemove = prev.find((item) => item.id === fileId)
-      if (fileToRemove?.abortController) {
-        fileToRemove.abortController.abort()
-      }
-      if (fileToRemove?.url) {
-        URL.revokeObjectURL(fileToRemove.url)
-      }
-      return prev.filter((item) => item.id !== fileId)
-    })
+    controllers.current.get(fileId)?.abort()
+    setFileItems((prev) => prev.filter((item) => item.id !== fileId))
   }
 
   const clearAllFiles = () => {
-    fileItems.forEach((item) => {
-      if (item.abortController) {
-        item.abortController.abort()
-      }
-      if (item.url) {
-        URL.revokeObjectURL(item.url)
-      }
-    })
+    controllers.current.forEach((controller) => controller.abort())
     setFileItems([])
   }
 
@@ -387,14 +376,16 @@ const ImageUploadPreview: React.FC<ImageUploadPreviewProps> = ({
           </div>
         </div>
         <div className="tiptap-image-upload-actions">
+          {fileItem.status === "error" && <span>Falha no envio</span>}
           {fileItem.status === "uploading" && (
             <span className="tiptap-image-upload-progress-text">
-              {fileItem.progress}%
+              Enviando… {fileItem.progress}%
             </span>
           )}
           <Button
             type="button"
             variant="ghost"
+            aria-label={`Remover ${fileItem.file.name}`}
             onClick={(e) => {
               e.stopPropagation()
               onRemove()
@@ -451,18 +442,16 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
     useFileUpload(uploadOptions)
 
   const handleUpload = async (files: File[]) => {
-    const urls = await uploadFiles(files)
+    const images = await uploadFiles(files)
+    const { editor } = props
 
-    if (urls.length === 0) {
+    if (!images.length || editor.isDestroyed) {
       return
     }
 
     const pos = props.getPos()
-
-    if (!isValidPosition(pos)) {
-      extension.options.onError?.(
-        new Error("Unable to determine image upload node position")
-      )
+    const placeholder = isValidPosition(pos) ? editor.state.doc.nodeAt(pos) : null
+    if (!isValidPosition(pos) || placeholder?.type.name !== extension.name) {
       return
     }
 
@@ -471,44 +460,32 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
         ? extension.options.type
         : extension.options.type?.name || "image"
 
-    const imageType = props.editor.schema.nodes[imageTypeName]
-
-    if (!imageType) {
-      extension.options.onError?.(
-        new Error(`Image node type "${imageTypeName}" was not found in the editor schema`)
-      )
-      return
-    }
-
-    const imageNodes = urls.map((url, index) => {
-      const filename =
-        files[index]?.name.replace(/\.[^/.]+$/, "") || "unknown"
-
-      return imageType.create({
-        src: url,
-        alt: filename,
-        title: filename,
+    try {
+      const imageType = editor.schema.nodes[imageTypeName]
+      const imageNodes = images.map(({ url, file }) => {
+        const filename = file.name.replace(/\.[^/.]+$/, "")
+        return imageType.create({ src: url, alt: filename, title: filename })
       })
-    })
 
-    const transaction = props.editor.state.tr.replaceWith(
-      pos,
-      pos + props.node.nodeSize,
-      imageNodes
-    )
-
-    props.editor.view.dispatch(transaction)
-    props.editor.commands.focus()
-
-    focusNextNode(props.editor)
+      const transaction = editor.state.tr.replaceWith(
+        pos,
+        pos + placeholder.nodeSize,
+        imageNodes
+      )
+      if (!transaction.docChanged) {
+        throw new Error("A imagem não foi inserida.")
+      }
+      editor.view.dispatch(transaction)
+      editor.commands.focus()
+    } catch {
+      clearAllFiles()
+      extension.options.onError?.(new Error("Não foi possível inserir a imagem no editor."))
+    }
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
-    if (!files || files.length === 0) {
-      extension.options.onError?.(new Error("No file selected"))
-      return
-    }
+    if (!files?.length) return
     handleUpload(Array.from(files))
   }
 
@@ -559,6 +536,18 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
           ))}
         </div>
       )}
+
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={(event) => {
+          event.stopPropagation()
+          clearAllFiles()
+          props.deleteNode()
+        }}
+      >
+        Remover bloco de upload
+      </Button>
 
       <input
         ref={inputRef}
