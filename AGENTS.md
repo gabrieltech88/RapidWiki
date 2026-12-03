@@ -148,3 +148,19 @@ Ao finalizar, informe em português:
 
 Não declare que uma alteração foi testada quando isso
 não tiver ocorrido.
+
+## 11. Publicação de produção
+
+- Toda alteração no código-fonte que afete a aplicação em produção deve ser acompanhada de um novo publish.
+- Execute obrigatoriamente o comando abaixo a partir da raiz do repositório.
+
+```powershell
+dotnet publish .\RapidWiki.Api\RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -o .\RapidWiki.Api\publish
+```
+
+- Publique em Release para Linux x64, no modo Self-contained, com o runtime do .NET incluído.
+- Versione os arquivos gerados em RapidWiki.Api/publish.
+- Garanta que os artefatos correspondam exclusivamente ao código-fonte destinado à entrega.
+- Nunca incorpore alterações locais fora do escopo aos artefatos.
+- Altere a configuração de publicação somente com autorização.
+- Alterações exclusivamente documentais dispensam um novo publish.
