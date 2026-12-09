@@ -1,0 +1,87 @@
+:root {
+    --color-background: #ffffff;
+    --color-background-secondary: #fafafa;
+    --color-background-tertiary: #f4f4f5;
+
+    --color-text-primary: #18181b;
+    --color-text-secondary: #71717a;
+    --color-text-muted: #a1a1aa;
+
+    --color-border-primary: #e4e4e7;
+    --color-border-secondary: #f0f0f1;
+
+    --color-hover: #f4f4f5;
+    --color-active: #eff6ff;
+
+    --color-primary: #2563eb;
+    --color-primary-hover: #1d4ed8;
+    --color-primary-light: #3b82f6;
+    --color-primary-soft: #eff6ff;
+    --color-primary-soft-hover: #dbeafe;
+    --color-primary-border: #bfdbfe;
+
+    --color-button-primary: #2563eb;
+    --color-button-primary-hover: #1d4ed8;
+    --color-button-primary-text: #ffffff;
+
+    --color-success: #22c55e;
+    --color-warning: #f59e0b;
+    --color-danger: #ef4444;
+    --color-special: #a855f7;
+
+    --color-text-selection: rgba(37, 99, 235, 0.18);
+
+    --color-focus-ring: rgba(37, 99, 235, 0.22);
+
+    --sidebar-width: 260px;
+
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --spacing-xl: 32px;
+    --spacing-xxl: 48px;
+
+    --font-sans: "Geist", sans-serif;
+    --font-mono: "Geist Mono", monospace;
+}
+
+[data-theme="dark"] {
+    --color-background: #0d0d0f;
+    --color-background-secondary: #121214;
+    --color-background-tertiary: #18181b;
+
+    --color-text-primary: #f4f4f5;
+    --color-text-secondary: #a1a1aa;
+    --color-text-muted: #71717a;
+
+    --color-border-primary: #27272a;
+    --color-border-secondary: #1f1f22;
+
+    --color-hover: #1c1c1f;
+    --color-active: rgba(59, 130, 246, 0.12);
+
+    --color-primary: #3b82f6;
+    --color-primary-hover: #2563eb;
+    --color-primary-light: #60a5fa;
+    --color-primary-soft: rgba(59, 130, 246, 0.1);
+    --color-primary-soft-hover: rgba(59, 130, 246, 0.16);
+    --color-primary-border: rgba(59, 130, 246, 0.28);
+
+    --color-button-primary: #2563eb;
+    --color-button-primary-hover: #1d4ed8;
+    --color-button-primary-text: #ffffff;
+
+    --color-success: #22c55e;
+    --color-warning: #f59e0b;
+    --color-danger: #ef4444;
+    --color-special: #a855f7;
+
+    --color-text-selection: rgba(59, 130, 246, 0.25);
+
+    --color-focus-ring: rgba(59, 130, 246, 0.3);
+}

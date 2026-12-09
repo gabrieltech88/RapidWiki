@@ -1,0 +1,95 @@
+.procedure {
+    padding: var(--spacing-lg) 0;
+    border-bottom: 1px solid var(--color-border-primary);
+    cursor: pointer;
+
+    transition: opacity 150ms ease;
+}
+
+.procedure:hover {
+    opacity: 0.7;
+}
+
+.procedure h3 {
+    margin: 0 0 var(--spacing-sm);
+
+    color: var(--color-text-primary);
+
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+}
+
+.description {
+    max-width: 650px;
+
+    margin: 0 0 var(--spacing-md);
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.metadata {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    color: var(--color-text-muted);
+
+    font-size: 0.75rem;
+}
+
+.link {
+    display: block;
+}
+
+.titleRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 10px;
+}
+
+.titleRow h3 {
+    margin: 0;
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 5px;
+
+    color: var(--color-text-muted);
+
+    font-size: 0.68rem;
+    font-weight: 500;
+
+    line-height: 1;
+}
+
+.statusDot {
+    width: 5px;
+    height: 5px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background-color: currentColor;
+}
+
+.statusPublished {
+    color: #4ade80;
+}
+
+.statusDraft {
+    color: #d4a72c;
+}
+
+.statusDefault {
+    color: var(--color-text-muted);
+}
