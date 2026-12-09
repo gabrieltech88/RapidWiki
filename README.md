@@ -47,11 +47,11 @@ Abra `http://localhost:5173`. Veja [Configuração do ambiente](docs/development
 
 ## Contribuição
 
-`main` é a linha de produção e `dev` é a referência de desenvolvimento. Ao receber autorização para trabalhar em uma branch de tarefa, use `dev` como base e como destino do PR. Consulte o [fluxo de contribuição](docs/contributing.md) para revisão, commits e integração.
+Siga o [fluxo oficial de desenvolvimento](docs/contributing.md) para criar uma worktree por tarefa a partir da `dev` atualizada e submeter as mudanças à revisão por Pull Request.
 
 ## Desenvolvimento assistido por IA
 
-Abra o monorepo na raiz e descreva o objetivo, os limites da tarefa e o que deve ser validado.
+Abra o agente na raiz da worktree da tarefa e descreva o objetivo, os limites e o que deve ser validado.
 
 - **OpenAI Codex** — Use o [AGENTS.md da raiz](AGENTS.md) e as instruções do [backend](RapidWiki.Backend/AGENTS.md) ou [frontend](RapidWiki.Frontend/AGENTS.md).
 - **Claude Code** — O [CLAUDE.md](CLAUDE.md) importa o guia da raiz e indica quando consultar as instruções específicas.

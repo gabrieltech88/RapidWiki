@@ -52,9 +52,9 @@ Leia o `AGENTS.md` do [backend](RapidWiki.Backend/AGENTS.md) ou do [frontend](Ra
 
 ## Git e colaboração
 
-- Use `dev` como referência para desenvolvimento e reserve `main` para produção. Trocar ou criar branches, criar commits, fazer push, abrir PRs e efetuar merges exigem solicitação ou autorização.
+- Siga o [fluxo oficial de desenvolvimento](docs/contributing.md). Use uma worktree por tarefa a partir da `dev` atualizada e submeta as mudanças à revisão do mantenedor.
+- Trocar ou criar branches, criar commits, fazer push, abrir PRs e efetuar merges exigem solicitação ou autorização.
 - Preserve alterações locais, inclusive arquivos ainda não rastreados. Preserve o histórico e evite operações destrutivas. Force push é proibido.
-- Siga o [fluxo de contribuição](docs/contributing.md) e submeta as mudanças à revisão do responsável.
 
 ## Segurança e produção
 
