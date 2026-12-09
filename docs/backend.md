@@ -15,6 +15,12 @@ A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com t
 
 O binding usa controllers com `[ApiController]`. Os controllers também verificam dados de transporte, como arquivos vazios e limites de upload. Os handlers validam condições do caso de uso, como departamentos existentes e estados do procedimento. Identity valida operações de conta, inclusive mudança de senha. Para erros HTTP, consulte [API](api.md#erros-e-respostas-http). Ao verificar um contrato, confira a etapa que pode falhar e os handlers efetivamente registrados em `Program.cs`.
 
+## Departamentos favoritos
+
+Os handlers de favoritos usam `ICurrentUser` e o repositório de departamentos. A listagem e a inclusão reutilizam o filtro de acesso da listagem geral. Administradores têm acesso global e os demais perfis dependem dos vínculos em `UsuarioDepartamentos`. A remoção filtra pelo par usuário e departamento, inclusive após revogação de acesso.
+
+A inclusão usa a unidade de trabalho e trata a violação da chave composta como sucesso, inclusive em requisições simultâneas. A remoção usa uma operação direta do EF Core pelo par de chaves. Consulte os [contratos HTTP](api.md#departamentos) e o [modelo de dados](database.md#modelo-de-aplicação).
+
 ## Procedimentos e rascunhos
 
 | Operação | Comportamento |

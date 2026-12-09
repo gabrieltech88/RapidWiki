@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
+using RapidWiki.Application.Common.Dto;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 
@@ -49,20 +51,69 @@ public class DepartamentoRepository : IDepartamentoRepository
 
     public async Task<IEnumerable<Departamento>> GetByUserAsync(Guid usuarioId, bool hasGlobalAccess, CancellationToken cancellationToken = default)
     {
-        var query = _context.Departamentos.AsNoTracking().AsQueryable();
+        return await DepartamentosAcessiveis(usuarioId, hasGlobalAccess)
+            .OrderBy(departamento => departamento.Nome)
+            .ToListAsync(cancellationToken);
+    }
 
-        if (!hasGlobalAccess)
+    public async Task<IReadOnlyList<DepartamentoDto>> GetFavoritosAsync(
+        Guid usuarioId, bool hasGlobalAccess, CancellationToken cancellationToken)
+    {
+        return await DepartamentosAcessiveis(usuarioId, hasGlobalAccess)
+            .Where(departamento => _context.DepartamentosFavoritos.Any(
+                favorito => favorito.UsuarioId == usuarioId && favorito.DepartamentoId == departamento.Id))
+            .OrderBy(departamento => departamento.Nome)
+            .Select(departamento => new DepartamentoDto { Id = departamento.Id, Nome = departamento.Nome })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> AdicionarFavoritoAsync(
+        Guid usuarioId, Guid departamentoId, bool hasGlobalAccess, CancellationToken cancellationToken)
+    {
+        var temAcesso = await DepartamentosAcessiveis(usuarioId, hasGlobalAccess)
+            .AnyAsync(departamento => departamento.Id == departamentoId, cancellationToken);
+
+        if (!temAcesso)
+            return false;
+
+        var favorito = new DepartamentoFavorito(usuarioId, departamentoId);
+        var entry = _context.DepartamentosFavoritos.Add(favorito);
+
+        try
         {
-            query = query.Where(
-                departamento =>
-                    departamento.Usuarios.Any(
-                        usuario =>
-                            usuario.Id == usuarioId
-                    )
-            );
+            await _unitOfWork.SaveChangesAsync();
+            return true;
         }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
+        {
+            // A chave composta também cobre inserções simultâneas.
+            entry.State = EntityState.Detached;
+            return true;
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is MySqlException { ErrorCode: MySqlErrorCode.NoReferencedRow2 })
+        {
+            // O usuário ou o departamento pode ter sido excluído depois da consulta.
+            entry.State = EntityState.Detached;
+            return false;
+        }
+    }
 
-        return await query.OrderBy(departamento => departamento.Nome).ToListAsync(cancellationToken);
+    public async Task RemoverFavoritoAsync(Guid usuarioId, Guid departamentoId, CancellationToken cancellationToken)
+    {
+        await _context.DepartamentosFavoritos
+            .Where(favorito => favorito.UsuarioId == usuarioId && favorito.DepartamentoId == departamentoId)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private IQueryable<Departamento> DepartamentosAcessiveis(Guid usuarioId, bool hasGlobalAccess)
+    {
+        var query = _context.Departamentos.AsNoTracking();
+
+        return hasGlobalAccess
+            ? query
+            : query.Where(departamento => departamento.Usuarios.Any(usuario => usuario.Id == usuarioId));
     }
 
     public async Task UpdateAsync(Departamento entity)

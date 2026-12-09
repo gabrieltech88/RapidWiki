@@ -64,6 +64,7 @@ Como `dist/` é versionado, verifique o diff antes de incluir artefatos em uma e
 | --- | --- |
 | A API falha antes de escutar | Confira modo `Development`, conexão e permissões do MySQL. A detecção da versão e o passo de migrations precisam acessar o banco. Confira também os campos do seed. |
 | O navegador bloqueia a chamada ou não restaura a sessão | Compare origem do Vite, endereço da API, `VITE_API_URL` e cookies da requisição a `/auth/me`. A porta `5173` precisa estar livre para o comando com `--strictPort`. |
+| A requisição a `/auth/me` retorna `200 text/html` pelo Vite | Configure `VITE_API_URL=http://localhost:8018/app/v1` no `.env.local` do frontend desta worktree e reinicie o Vite. O servidor da SPA devolve seu HTML para a rota relativa quando a base da API está ausente. |
 | A API falha ao resolver o serviço de upload ou ao gravar | Confira as chaves `Storage` e permissões do processo sobre os diretórios. A localização é lida na criação dos serviços. |
 | Busca de API em Swagger retorna rota inexistente | Confira a [nota sobre OpenAPI](api.md#openapi). |
 

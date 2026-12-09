@@ -1,11 +1,14 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RapidWiki.Application.AdicionarDepartamentoFavorito;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateDepartamento;
 using RapidWiki.Application.DeleteDepartamento;
 using RapidWiki.Application.GetAllDepartamentos;
+using RapidWiki.Application.GetDepartamentosFavoritos;
 using RapidWiki.Application.GetDepartamentosParaProcedimento;
+using RapidWiki.Application.RemoverDepartamentoFavorito;
 using RapidWiki.Application.UpdateDepartamento;
 
 
@@ -36,6 +39,30 @@ public class DepartamentoController : ControllerBase
         var request = new GetAllDepartamentosRequest();
         var result = await _sender.Send(request);
         return Ok(result);
+    }
+
+    [Authorize]
+    [HttpGet("favoritos")]
+    public async Task<IActionResult> GetDepartamentosFavoritos(CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetDepartamentosFavoritosRequest(), cancellationToken);
+        return Ok(result);
+    }
+
+    [Authorize]
+    [HttpPut("{id:guid}/favorito")]
+    public async Task<IActionResult> AdicionarDepartamentoFavorito([FromRoute] Guid id, CancellationToken cancellationToken)
+    {
+        var adicionado = await _sender.Send(new AdicionarDepartamentoFavoritoRequest(id), cancellationToken);
+        return adicionado ? NoContent() : NotFound();
+    }
+
+    [Authorize]
+    [HttpDelete("{id:guid}/favorito")]
+    public async Task<IActionResult> RemoverDepartamentoFavorito([FromRoute] Guid id, CancellationToken cancellationToken)
+    {
+        await _sender.Send(new RemoverDepartamentoFavoritoRequest(id), cancellationToken);
+        return NoContent();
     }
 
     [Authorize(Roles = $"{Roles.Admin}")]

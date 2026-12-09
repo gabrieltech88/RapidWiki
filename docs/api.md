@@ -36,10 +36,15 @@ Prefixo `/app/v1/departamento`.
 | Método e sufixo | Acesso | Entrada | Sucesso |
 | --- | --- | --- | --- |
 | `GET /get_all_departamentos` | Sessão | — | `200`, lista de `{id, nome}` no escopo do usuário |
+| `GET /favoritos` | Sessão | — | `200`, lista de `{id, nome}` dos favoritos acessíveis |
+| `PUT /{id}/favorito` | Sessão | GUID na rota | `204`, inclusive se já for favorito |
+| `DELETE /{id}/favorito` | Sessão | GUID na rota | `204`, inclusive se o favorito já estiver ausente |
 | `GET /get_departamentos_para_procedimento` | `Admin` ou `Editor` | — | `200`, lista de `{id, nome}` para seleção no formulário |
 | `POST /create_departamento` | `Admin` | `{nome}` | `201`, `{id, nome}` |
 | `PUT /update_departamento` | `Admin` | `{id, nome}` | `200`, GUID do departamento como string |
 | `DELETE /delete_departamento/{id}` | `Admin` | GUID na rota | `204` |
+
+Os três endpoints de favoritos usam a conta da sessão. A inclusão retorna `404` quando o departamento não existe ou está fora do escopo de acesso. A listagem omite departamentos cujo acesso foi revogado. A remoção aceita o GUID do departamento mesmo após a revogação.
 
 ## Procedimentos e rascunhos
 
