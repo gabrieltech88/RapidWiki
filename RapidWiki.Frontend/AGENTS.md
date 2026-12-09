@@ -29,4 +29,4 @@ npm run build
 node --test tests/procedure-content.test.mjs
 ```
 
-Para mudanças no código-fonte do frontend que afetem a produção, gere o build com `VITE_API_URL=/app/v1` conforme o [guia de publicação](../docs/deployment.md). Preserve as demais variáveis, confira a origem do build e mantenha `dist/` fora do Git. Mudanças documentais dispensam novo build.
+Para mudanças no código-fonte do frontend que afetem a produção, gere o build com `VITE_API_URL=/app/v1` conforme o [guia de publicação](../docs/deployment.md). Preserve as demais variáveis, confira a origem do build e versione o `dist/` correspondente à entrega. Mudanças documentais dispensam novo build.

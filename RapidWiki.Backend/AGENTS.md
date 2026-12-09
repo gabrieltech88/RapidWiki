@@ -31,4 +31,4 @@ dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --la
 
 Antes de iniciar, siga o [guia de ambiente local](../docs/development.md). A inicialização aplica migrations e seed no banco configurado.
 
-Para mudanças no código-fonte do backend que afetem a produção, gere o publish Release self-contained para Linux x64 conforme o [guia de publicação](../docs/deployment.md). Mantenha o publish fora do Git e confira se corresponde ao código da entrega. Mudanças documentais dispensam novo publish.
+Para mudanças no código-fonte do backend que afetem a produção, gere o publish Release self-contained para Linux x64 conforme o [guia de publicação](../docs/deployment.md). Use uma saída limpa com `-p:PlaywrightPlatform=none`. Versione o publish conferido e mantenha o driver Linux x64 e o Chromium fora do Git, conforme o guia de publicação. O build local no macOS usa o driver padrão do pacote. Mudanças documentais dispensam novo publish.

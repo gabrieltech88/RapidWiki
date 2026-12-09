@@ -44,7 +44,7 @@ No Linux, o comando abaixo também instala as bibliotecas do sistema em uma dist
 pwsh ./RapidWiki.Backend/RapidWiki.Api/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
 ```
 
-Execute a API e a SPA usando os passos deste guia. Entre com uma conta que possa ler um procedimento, abra a página de leitura e selecione **Exportar PDF**. Use `PLAYWRIGHT_BROWSERS_PATH` se o diretório dos navegadores precisar ser compartilhado. O instalador e o processo da API precisam usar o mesmo valor. Por padrão, o navegador é instalado no cache do usuário.
+Execute a API e a SPA usando os passos deste guia. Entre com uma conta que possa ler um procedimento, abra a página de leitura e selecione **Exportar PDF**. Use `PLAYWRIGHT_BROWSERS_PATH` se o diretório dos navegadores precisar ser compartilhado. O instalador e o processo da API precisam usar o mesmo valor. Por padrão, o navegador é instalado no cache do usuário. No macOS, use o build Debug padrão, que inclui o driver local. Reserve `-p:PlaywrightPlatform=none` e os caminhos do systemd para a publicação Linux.
 
 Para links relativos no PDF, a API usa a origem da requisição. Se o frontend local e a API rodarem em origens distintas e os links apontarem para páginas da SPA, defina `ProcedurePdf__PublicBaseUrl` com sua URL base pública completa.
 
@@ -75,7 +75,7 @@ Abra `http://localhost:5173`. A política CORS do backend permite essa origem lo
 | `npm run build` | `RapidWiki.Frontend/` | Verifica TypeScript e gera `dist/` |
 | `node --test tests/procedure-content.test.mjs` | `RapidWiki.Frontend/` | Executa regressões existentes de conteúdo do editor |
 
-`dist/` e `publish/` são ignorados pelo Git. Consulte [Publicação](deployment.md) para gerar a versão de produção.
+`dist/` e `publish/` são versionados. Consulte [Publicação](deployment.md) para gerar a versão de produção com o driver do Playwright separado.
 
 ## Diagnóstico
 

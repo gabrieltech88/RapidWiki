@@ -11,7 +11,3 @@ logs
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Artefatos de compilação e publicação
-dist/
-publish/

@@ -40,7 +40,7 @@ git status --short --branch
 
 Se a mudança afetar um contrato HTTP, confira o controller, o DTO ou request e o serviço consumidor. Siga as convenções do código vizinho e as instruções do [backend](../RapidWiki.Backend/AGENTS.md) e do [frontend](../RapidWiki.Frontend/AGENTS.md). Registre os impactos e atualize os guias pertinentes quando mudar contratos, autenticação ou persistência.
 
-Revise o diff e execute verificações proporcionais à mudança. Em tarefas documentais, confira conteúdo, links, exemplos e diagramas. Quando o código afetar a produção, gere e confira os artefatos conforme o [guia de publicação](deployment.md). Mantenha `dist/` e `publish/` fora do Git.
+Revise o diff e execute verificações proporcionais à mudança. Em tarefas documentais, confira conteúdo, links, exemplos e diagramas. Quando o código afetar a produção, gere e confira os artefatos conforme o [guia de publicação](deployment.md). Versione `dist/` e `publish/` com a entrega e transfira o driver Linux x64 do Playwright separadamente.
 
 ## Enviar a tarefa para revisão
 

@@ -4,26 +4,35 @@ A operação conhecida usa Linux e o serviço systemd `rapidwiki.service`. Este 
 
 ## Backend
 
-Para uma mudança de código que afete produção, gere o publish Release, self-contained, para `linux-x64`. O runtime .NET acompanha o artefato. Execute da raiz do monorepo.
-
-```powershell
-dotnet publish ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -o ./RapidWiki.Backend/RapidWiki.Api/publish
-```
-
-`RapidWiki.Backend/RapidWiki.Api/publish/` é ignorado pelo Git. Confira se o conteúdo veio exclusivamente da versão da entrega e se nenhum arquivo de configuração local ou segredo foi incorporado. Mudanças exclusivamente documentais dispensam novo publish.
-
-### Chromium em Linux x64
-
-O publish inclui o driver do Microsoft.Playwright para o runtime de destino. Instale separadamente o Chromium da versão usada no build e as dependências nativas, incluindo as bibliotecas do Chromium e as fontes de sistema. Em uma distribuição Linux x64 suportada pelo Playwright, instale PowerShell 7 para rodar os comandos abaixo no host de destino.
+Gere o publish em Release, self-contained, para `linux-x64`, a partir da raiz do monorepo. Use um diretório de saída novo e vazio. Após conferir a saída, substitua a pasta `RapidWiki.Backend/RapidWiki.Api/publish/` pelo conteúdo gerado.
 
 ```sh
-pwsh ./playwright.ps1 install-deps chromium
-pwsh ./playwright.ps1 install chromium
+publish_tmp="$(mktemp -d)"
+dotnet publish ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -p:PlaywrightPlatform=none -o "$publish_tmp"
 ```
 
-Execute o primeiro comando com os privilégios necessários para instalar pacotes do sistema. Execute o segundo com a conta da API ou com `PLAYWRIGHT_BROWSERS_PATH` apontando para um diretório persistente e acessível pela conta do serviço. Nesse caso, configure o mesmo caminho no serviço antes de iniciar. Use uma conta sem privilégios e um ambiente com namespaces de usuário e sandbox do Chromium disponíveis. Confira a permissão de execução dos binários após transferir os artefatos e preserve a pasta oculta `.playwright`. Repita a instalação do navegador quando mudar a versão do pacote.
+O publish versionado inclui o runtime .NET e `Microsoft.Playwright.dll`. Confira a ausência de `.playwright`, binários de navegador e configurações locais. Verifique o limite de 100 MiB por arquivo antes de adicionar a saída ao Git. Mudanças exclusivamente documentais dispensam novo publish.
 
-O executável Node empacotado no driver Playwright 1.65.2 para Linux x64 tem cerca de 146 MiB. Revise e transfira o publish completo como artefato fora do Git.
+### Driver e Chromium em Linux x64
+
+Use o driver da mesma versão do pacote NuGet Microsoft.Playwright usado na compilação. Para a versão 1.65.2, prepare fora do repositório um arquivo `playwright-driver-1.65.2-linux-x64.tar.gz` com `.playwright/package`, `.playwright/node/linux-x64` e `.playwright/node/LICENSE`, extraídos da mesma versão do pacote. Essa seleção inclui o executável do driver e os arquivos da CLI. O Node empacotado no driver excede o limite de 100 MiB por arquivo do GitHub.
+
+Em uma distribuição Linux x64 suportada pelo Playwright, extraia o arquivo com destino a `/opt/rapidwiki/playwright/1.65.2` para obter `/opt/rapidwiki/playwright/1.65.2/.playwright`. Preserve a pasta oculta e as permissões de execução. Instale as dependências nativas e fontes com os privilégios exigidos pelo gerenciador de pacotes. Execute a instalação do Chromium como a conta do serviço, com permissão de escrita em `/opt/rapidwiki/browsers`.
+
+```sh
+/opt/rapidwiki/playwright/1.65.2/.playwright/node/linux-x64/node /opt/rapidwiki/playwright/1.65.2/.playwright/package/cli.js install-deps chromium
+PLAYWRIGHT_BROWSERS_PATH=/opt/rapidwiki/browsers /opt/rapidwiki/playwright/1.65.2/.playwright/node/linux-x64/node /opt/rapidwiki/playwright/1.65.2/.playwright/package/cli.js install chromium
+```
+
+Configure as variáveis no drop-in de `rapidwiki.service` com o caminho do diretório que contém `.playwright` e o mesmo cache usado na instalação.
+
+```ini
+[Service]
+Environment="PLAYWRIGHT_DRIVER_SEARCH_PATH=/opt/rapidwiki/playwright/1.65.2"
+Environment="PLAYWRIGHT_BROWSERS_PATH=/opt/rapidwiki/browsers"
+```
+
+A conta do serviço precisa atravessar os diretórios e ler e executar o driver e os navegadores. Use uma conta sem privilégios e um host com namespaces de usuário e sandbox do Chromium disponíveis. Quando a versão do pacote mudar, prepare o driver da nova versão, instale a revisão correspondente do Chromium e atualize `PLAYWRIGHT_DRIVER_SEARCH_PATH` junto com o publish.
 
 Se a origem recebida pela API não representar a URL pública da SPA atrás do proxy, configure `ProcedurePdf__PublicBaseUrl` como a URL base pública para resolver os links relativos. Essa configuração afeta somente links clicáveis. As imagens do PDF usam o armazenamento da aplicação e são renderizadas offline.
 
@@ -38,7 +47,7 @@ $env:VITE_API_URL = '/app/v1'
 npm run build
 ```
 
-`RapidWiki.Frontend/dist/` é ignorado pelo Git. Revise o build gerado para a versão da entrega. Mudanças exclusivamente documentais dispensam novo build.
+`RapidWiki.Frontend/dist/` é versionado junto com `publish/` enquanto o CI/CD não estiver implementado. Revise o build gerado para a versão da entrega. Mudanças exclusivamente documentais dispensam novo build.
 
 ## Configuração de execução
 
