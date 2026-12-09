@@ -10,7 +10,7 @@ A SPA usa React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3. O [p
 | `src/routes/` | Árvore de rotas, layout e guarda de sessão |
 | `src/pages/` | Telas, estado de carregamento e erro, filtros, paginação e formulários |
 | `src/components/` | Layout, navegação, componentes compartilhados e extensões e controles do Tiptap |
-| `src/hooks/`, `src/contexts/` | Hooks reutilizáveis, sessão e tema |
+| `src/hooks/`, `src/contexts/` | Hooks reutilizáveis, sessão, tema e favoritos |
 | `src/api/`, `src/services/`, `src/types/` | Cliente Axios, operações por domínio e tipos usados nas telas |
 | `src/lib/` | Utilitários do editor, processamento de conteúdo e upload de imagens |
 | `src/styles/`, `public/`, `tests/` | Estilos e variáveis globais, recursos públicos e regressões de conteúdo |
@@ -23,6 +23,7 @@ Sessão e tema usam React Context. Estado de tela e formulário usa hooks locais
 | --- | --- |
 | `/login`, `/change-password` | Entrada e troca de senha |
 | `/` | Início |
+| `/departments` | Catálogo de departamentos acessíveis, com pesquisa por nome e filtros Todos e Favoritos |
 | `/departments/:departmentId`, `/departments/:departmentId/procedures` | Procedimentos do departamento |
 | `/procedures/:procedureId`, `/procedures/:procedureId/edit`, `/procedures/new` | Leitura, edição e criação |
 | `/drafts`, `/procedures/drafts` | Rascunhos |
@@ -31,6 +32,16 @@ Sessão e tema usam React Context. Estado de tela e formulário usa hooks locais
 | `/admin` | Administração de usuários e departamentos |
 
 `ProtectedRoute` envolve o layout principal e decide entre tela de carregamento, login, troca de senha ou rota interna. A sidebar e telas de escrita usam o perfil para apresentar ações. As permissões efetivas vêm da API.
+
+## Navegação e favoritos
+
+A Sidebar reúne Acesso rápido, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Cada departamento favorito oferece atalhos para as rotas de procedimentos e arquivos.
+
+Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e o azul identifica apenas o atalho de Procedimentos ou Arquivos da página ativa.
+
+O catálogo usa a listagem de departamentos acessíveis da API. `DepartmentFavoritesProvider` é montado no layout protegido com a chave da conta autenticada e consulta os favoritos da sessão. Após a confirmação da API, atualiza a estrela no catálogo e os atalhos da Sidebar usando o mesmo estado. Logout e troca de conta descartam esse estado. A preferência fica no MySQL e é recuperada ao iniciar outra sessão.
+
+O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou desfavoritar. O `ToastProvider` do layout protegido suporta sucesso, erro, informação e aviso. As notificações aparecem no canto inferior direito e fecham em cerca de quatro segundos ou pelo botão de fechar.
 
 ## Integração HTTP
 

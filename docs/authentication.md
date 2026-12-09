@@ -24,6 +24,8 @@ sequenceDiagram
 
 `AuthProvider` também consulta `me` ao iniciar a SPA. Sem sessão, o layout protegido redireciona para `/login`. Se `DeveAlterarSenha` estiver ativo, `ProtectedRoute` redireciona para `/change-password`. O backend valida a troca via Identity, limpa a marca no domínio e salva em transação. A tela recarrega a SPA, que busca novamente o perfil. A exigência de troca está na guarda da SPA. Os endpoints não usam uma política global para essa marca. O logout chama `POST /auth/sign_out` e o frontend limpa o usuário em memória.
 
+No login e na restauração da sessão, o serviço valida os campos de `GET /auth/me` antes de repassar o perfil ao contexto. O mapeamento usa `nome` como `name` e `deveAlterarSenha` como `mustChangePassword`. Durante a restauração, a guarda exibe a tela de carregamento. Se a consulta falhar ou o corpo vier fora do contrato, o contexto fica sem usuário.
+
 ## Perfis e escopo de acesso
 
 | Perfil | Acesso observado |

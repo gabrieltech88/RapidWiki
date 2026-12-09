@@ -1,0 +1,238 @@
+.page {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+}
+
+.header {
+    margin-bottom: var(--spacing-lg);
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+}
+
+.header p {
+    margin: 8px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.search {
+    display: flex;
+    flex: 1 1 240px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 450px;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background-secondary);
+    color: var(--color-text-secondary);
+}
+
+.search:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.search svg {
+    flex: none;
+}
+
+.search input {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--color-text-primary);
+}
+
+.filters {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--radius-md);
+    background-color: var(--color-background-tertiary);
+}
+
+.filters button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.filters button[aria-pressed="true"] {
+    background-color: var(--color-background);
+    color: var(--color-text-primary);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.metadata {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 8px 0;
+    color: var(--color-text-secondary);
+    font-size: 0.82rem;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-background-secondary);
+}
+
+.cardHeader {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.card h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.94rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.favoriteButton {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+}
+
+.favoriteButton[aria-pressed="true"] {
+    color: var(--color-primary);
+}
+
+.favoriteButton[aria-pressed="true"] svg:not(.spinner) {
+    fill: currentColor;
+}
+
+.favoriteButton[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.65;
+}
+
+.favoriteButton:not([aria-disabled="true"]):hover,
+.cardActions a:hover,
+.filters button[aria-pressed="false"]:hover,
+.retry:hover {
+    background-color: var(--color-hover);
+    color: var(--color-text-primary);
+}
+
+.cardActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.cardActions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 5px 7px;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    font-size: 0.825rem;
+    font-weight: 500;
+}
+
+.notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: var(--spacing-md);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background-secondary);
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.notice p {
+    margin: 0;
+}
+
+.retry {
+    padding: 5px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-primary);
+    text-decoration: underline;
+}
+
+.page :is(button, a):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.spinner {
+    animation: spin 750ms linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation: none;
+    }
+}

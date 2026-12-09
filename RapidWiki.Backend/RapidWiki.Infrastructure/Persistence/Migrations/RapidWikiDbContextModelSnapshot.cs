@@ -310,6 +310,24 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("Departamentos");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.DepartamentoFavorito", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("DepartamentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UsuarioId", "DepartamentoId");
+
+                    b.HasIndex("DepartamentoId");
+
+                    b.ToTable("DepartamentosFavoritos");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -511,6 +529,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasOne("RapidWiki.Domain.Entities.ProcedimentoRascunho", null)
                         .WithMany("Departamentos")
                         .HasForeignKey("ProcedimentoRascunhoId");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.DepartamentoFavorito", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Departamento", null)
+                        .WithMany()
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>

@@ -1,499 +1,325 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import clsx from "clsx";
 import {
-    ChevronRight,
+    Building2,
+    ChevronDown,
+    ChevronsUpDown,
     Files,
     FileText,
     Home,
     LogOut,
+    Moon,
+    PanelLeftClose,
+    PanelLeftOpen,
     Plus,
     Settings,
+    Sun,
+    UserRound,
+    X,
 } from "lucide-react";
+import { useState, type ReactElement } from "react";
+import { NavLink, useMatch } from "react-router";
 
-import {
-    useEffect,
-    useState,
-} from "react";
-
-import {
-    NavLink,
-    useNavigate,
-} from "react-router";
-
-import { ThemeToggle } from "@/components/ThemeToggle/ThemeToggle";
-import { getDepartments } from "@/services/departmentService";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tiptap-ui-primitive/tooltip";
+import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/hooks/useAuth";
-
-import type { Department } from "@/types/Department";
+import { useDepartmentFavorites } from "@/hooks/useDepartmentFavorites";
 
 import styles from "./Sidebar.module.css";
 
-
 interface SidebarProps {
-    isOpen: boolean;
-    onClose: () => void;
+    collapsed?: boolean;
+    onToggleCollapsed?: () => void;
+    onClose?: () => void;
 }
 
+function SidebarTooltip({ label, enabled, children }: {
+    label: string;
+    enabled: boolean;
+    children: ReactElement;
+}) {
+    return (
+        <Tooltip placement="right" delay={250} open={enabled ? undefined : false}>
+            <TooltipTrigger asChild>{children}</TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+    );
+}
 
-export function Sidebar({
-    isOpen,
-    onClose,
-}: SidebarProps) {
-    const navigate = useNavigate();
+function SidebarLink({ to, label, icon, collapsed, onClick, legacyActive }: {
+    to: string;
+    label: string;
+    icon: ReactElement;
+    collapsed: boolean;
+    onClick?: () => void;
+    legacyActive?: boolean;
+}) {
+    return (
+        <SidebarTooltip label={label} enabled={collapsed}>
+            <NavLink
+                to={to}
+                end
+                aria-current={legacyActive ? "page" : undefined}
+                onClick={onClick}
+                className={({ isActive }) => clsx(styles.navItem, (isActive || legacyActive) && styles.active)}
+            >
+                {icon}
+                <span className={styles.itemLabel}>{label}</span>
+            </NavLink>
+        </SidebarTooltip>
+    );
+}
 
-    const {
-        user,
-        logout,
-        hasRole,
-    } = useAuth();
+function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () => void }) {
+    const { user, isLoading, logout } = useAuth();
+    const { theme, toggleTheme } = useTheme();
 
-    const [
-        departments,
-        setDepartments,
-    ] = useState<Department[]>([]);
-
-    const [
-        expandedDepartmentId,
-        setExpandedDepartmentId,
-    ] = useState<string | null>(null);
-
-    const canCreateProcedure =
-        hasRole("Admin") ||
-        hasRole("Editor");
-
-    const canAccessDrafts =
-        hasRole("Admin") ||
-        hasRole("Editor");
-
-    const canAccessAdmin =
-        hasRole("Admin");
-
-
-    useEffect(() => {
-        let isMounted = true;
-
-        async function loadDepartments() {
-            try {
-                const data =
-                    await getDepartments();
-
-                if (isMounted) {
-                    setDepartments(
-                        data ?? []
-                    );
-                }
-            } catch (error) {
-                console.error(
-                    "Erro ao carregar departamentos:",
-                    error
-                );
-
-                if (isMounted) {
-                    setDepartments([]);
-                }
-            }
-        }
-
-        loadDepartments();
-
-        return () => {
-            isMounted = false;
-        };
-    }, []);
-
-
-    function handleDepartmentToggle(
-        departmentId: string
-    ) {
-        setExpandedDepartmentId(
-            (current) =>
-                current === departmentId
-                    ? null
-                    : departmentId
-        );
+    if (isLoading || !user) {
+        return null;
     }
 
+    const name = user.name.trim();
+    const initials = name.split(/\s+/).slice(0, 2).map(([initial]) => initial).join("").toUpperCase();
+    const accountLabel = name ? `Menu da conta de ${name}` : "Menu da conta";
 
     async function handleLogout() {
-        await logout();
-
-        onClose();
-
-        navigate(
-            "/login",
-            {
-                replace: true,
-            }
-        );
+        onClose?.();
+        try {
+            await logout();
+        } catch {
+            // O AuthProvider limpa a sessão local mesmo quando a API de logout falha.
+        }
     }
 
+    return (
+        <footer className={styles.account}>
+            <DropdownMenu.Root>
+                <SidebarTooltip label="Menu da conta" enabled={collapsed}>
+                    <DropdownMenu.Trigger className={styles.accountTrigger} aria-label={accountLabel}>
+                        <span className={styles.avatar} aria-hidden="true">
+                            {initials || <UserRound size={16} />}
+                        </span>
+                        <span className={styles.accountIdentity}>
+                            {name && <strong>{name}</strong>}
+                            <span>{user.role}</span>
+                        </span>
+                        <ChevronsUpDown className={styles.accountChevron} size={15} aria-hidden="true" />
+                    </DropdownMenu.Trigger>
+                </SidebarTooltip>
+
+                <DropdownMenu.Content
+                    className={styles.accountMenu}
+                    side={collapsed ? "right" : "top"}
+                    align={collapsed ? "end" : "start"}
+                    sideOffset={8}
+                    collisionPadding={8}
+                >
+                    <DropdownMenu.Label className={styles.menuIdentity}>
+                        {name && <strong>{name}</strong>}
+                        <span>{user.role}</span>
+                    </DropdownMenu.Label>
+                    <DropdownMenu.Separator className={styles.menuSeparator} />
+                    <DropdownMenu.Item className={styles.menuItem} onSelect={toggleTheme}>
+                        {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+                        {theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item className={styles.menuItem} onSelect={() => void handleLogout()}>
+                        <LogOut size={16} aria-hidden="true" /> Sair
+                    </DropdownMenu.Item>
+                </DropdownMenu.Content>
+            </DropdownMenu.Root>
+        </footer>
+    );
+}
+
+export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: SidebarProps) {
+    const { hasRole } = useAuth();
+    const { favorites, reloadFavorites } = useDepartmentFavorites();
+    const [favoritesOpen, setFavoritesOpen] = useState(true);
+    const [selection, setSelection] = useState<{ routeId?: string; departmentId?: string }>();
+    const activeDepartmentId = useMatch("/departments/:departmentId/*")?.params.departmentId;
+    const legacyProcedures = useMatch("/departments/:departmentId");
+    const expandedDepartmentId = selection && selection.routeId === activeDepartmentId
+        ? selection.departmentId
+        : activeDepartmentId;
+    const departments = favorites.status === "ready" ? favorites.departments : [];
+    const showFavorites = !collapsed && favoritesOpen;
+    const canWrite = hasRole("Admin") || hasRole("Editor");
+    const collapseLabel = collapsed ? "Expandir barra lateral" : "Recolher barra lateral";
+
+    function toggleFavorites() {
+        if (collapsed) {
+            setFavoritesOpen(true);
+            onToggleCollapsed?.();
+        } else {
+            setFavoritesOpen((value) => !value);
+        }
+    }
 
     return (
-        <>
-            <aside
-                className={`${styles.sidebar} ${
-                    isOpen
-                        ? styles.open
-                        : ""
-                }`}
-            >
-                <div className={styles.top}>
-                    <div className={styles.header}>
-                        <div className={styles.brand}>
-                            <img
-                                src="/favicon.png"
-                                alt="RapidWiki"
-                                className={styles.logo}
-                            />
-
-                            <span>
-                                RapidWiki
-                            </span>
-                        </div>
-
-                        <div
-                            className={
-                                styles.utilityActions
-                            }
-                        >
-                            <div
-                                className={
-                                    styles.themeToggleCompact
-                                }
-                                title="Aparência"
-                            >
-                                <ThemeToggle />
-                            </div>
-
-                            <button
-                                type="button"
-                                className={
-                                    styles.iconButton
-                                }
-                                onClick={
-                                    handleLogout
-                                }
-                                title="Sair"
-                                aria-label="Sair"
-                            >
-                                <LogOut
-                                    size={16}
-                                />
-                            </button>
-                        </div>
-                    </div>
-
-
-                    <nav
-                        className={
-                            styles.navigation
-                        }
-                    >
-                        <div
-                            className={
-                                styles.section
-                            }
-                        >
-                            <span
-                                className={
-                                    styles.sectionTitle
-                                }
-                            >
-                                Acesso rápido
-                            </span>
-
-                            <NavLink
-                                to="/"
-                                end
-                                onClick={onClose}
-                                className={({
-                                    isActive,
-                                }) =>
-                                    `${styles.navItem} ${
-                                        isActive
-                                            ? styles.active
-                                            : ""
-                                    }`
-                                }
-                            >
-                                <Home
-                                    size={16}
-                                />
-
-                                <span>
-                                    Início
-                                </span>
-                            </NavLink>
-
-
-                            {canCreateProcedure && (
-                                <NavLink
-                                    to="/procedures/new"
-                                    onClick={
-                                        onClose
-                                    }
-                                    className={({
-                                        isActive,
-                                    }) =>
-                                        `${styles.navItem} ${
-                                            isActive
-                                                ? styles.active
-                                                : ""
-                                        }`
-                                    }
-                                >
-                                    <Plus
-                                        size={16}
-                                    />
-
-                                    <span>
-                                        Novo procedimento
-                                    </span>
-                                </NavLink>
-                            )}
-
-
-                            {canAccessDrafts && (
-                                <NavLink
-                                    to="/drafts"
-                                    onClick={
-                                        onClose
-                                    }
-                                    className={({
-                                        isActive,
-                                    }) =>
-                                        `${styles.navItem} ${
-                                            isActive
-                                                ? styles.active
-                                                : ""
-                                        }`
-                                    }
-                                >
-                                    <FileText
-                                        size={16}
-                                    />
-
-                                    <span>
-                                        Rascunhos
-                                    </span>
-                                </NavLink>
-                            )}
-
-
-                            {canAccessAdmin && (
-                                <NavLink
-                                    to="/admin"
-                                    onClick={
-                                        onClose
-                                    }
-                                    className={({
-                                        isActive,
-                                    }) =>
-                                        `${styles.navItem} ${
-                                            isActive
-                                                ? styles.active
-                                                : ""
-                                        }`
-                                    }
-                                >
-                                    <Settings
-                                        size={16}
-                                    />
-
-                                    <span>
-                                        Administração
-                                    </span>
-                                </NavLink>
-                            )}
-                        </div>
-
-
-                        <div
-                            className={
-                                styles.section
-                            }
-                        >
-                            <div
-                                className={
-                                    styles.sectionHeader
-                                }
-                            >
-                                <span
-                                    className={
-                                        styles.sectionTitle
-                                    }
-                                >
-                                    Departamentos
-                                </span>
-                            </div>
-
-                            <div
-                                className={
-                                    styles.departmentList
-                                }
-                            >
-                                {departments.map(
-                                    (
-                                        department
-                                    ) => {
-                                        const isExpanded =
-                                            expandedDepartmentId ===
-                                            department.id;
-
-                                        return (
-                                            <div
-                                                key={
-                                                    department.id
-                                                }
-                                                className={
-                                                    styles.departmentGroup
-                                                }
-                                            >
-                                                <button
-                                                    type="button"
-                                                    className={`${styles.departmentItem} ${
-                                                        isExpanded
-                                                            ? styles.departmentItemActive
-                                                            : ""
-                                                    }`}
-                                                    onClick={() =>
-                                                        handleDepartmentToggle(
-                                                            department.id
-                                                        )
-                                                    }
-                                                >
-                                                    <span
-                                                        className={
-                                                            styles.departmentName
-                                                        }
-                                                    >
-                                                        {
-                                                            department.name
-                                                        }
-                                                    </span>
-
-                                                    <ChevronRight
-                                                        size={14}
-                                                        className={`${styles.departmentChevron} ${
-                                                            isExpanded
-                                                                ? styles.departmentChevronOpen
-                                                                : ""
-                                                        }`}
-                                                    />
-                                                </button>
-
-                                                {isExpanded && (
-                                                    <div
-                                                        className={
-                                                            styles.departmentLinks
-                                                        }
-                                                    >
-                                                        <NavLink
-                                                            to={`/departments/${department.id}/procedures`}
-                                                            onClick={
-                                                                onClose
-                                                            }
-                                                            className={({
-                                                                isActive,
-                                                            }) =>
-                                                                `${styles.departmentSubItem} ${
-                                                                    isActive
-                                                                        ? styles.departmentSubItemActive
-                                                                        : ""
-                                                                }`
-                                                            }
-                                                        >
-                                                            <FileText
-                                                                size={14}
-                                                            />
-
-                                                            <span>
-                                                                Procedimentos
-                                                            </span>
-                                                        </NavLink>
-
-                                                        <NavLink
-                                                            to={`/departments/${department.id}/arquivos`}
-                                                            onClick={
-                                                                onClose
-                                                            }
-                                                            className={({
-                                                                isActive,
-                                                            }) =>
-                                                                `${styles.departmentSubItem} ${
-                                                                    isActive
-                                                                        ? styles.departmentSubItemActive
-                                                                        : ""
-                                                                }`
-                                                            }
-                                                        >
-                                                            <Files
-                                                                size={14}
-                                                            />
-
-                                                            <span>
-                                                                Arquivos
-                                                            </span>
-                                                        </NavLink>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    }
-                                )}
-                            </div>
-                        </div>
-                    </nav>
+        <aside className={clsx(styles.sidebar, collapsed && styles.collapsed, onClose && styles.mobile)}>
+            <header className={styles.header}>
+                <div className={styles.brand}>
+                    <img src="/favicon.png" alt="" width={24} height={24} />
+                    <span>RapidWiki</span>
                 </div>
 
+                {onToggleCollapsed && (
+                    <SidebarTooltip label={collapseLabel} enabled>
+                        <button
+                            className={styles.iconButton}
+                            type="button"
+                            aria-label={collapseLabel}
+                            aria-expanded={!collapsed}
+                            aria-controls="sidebar-navigation"
+                            onClick={onToggleCollapsed}
+                        >
+                            {collapsed
+                                ? <PanelLeftOpen size={18} aria-hidden="true" />
+                                : <PanelLeftClose size={18} aria-hidden="true" />}
+                        </button>
+                    </SidebarTooltip>
+                )}
 
-                {user && (
+                {onClose && (
+                    <button className={styles.iconButton} type="button" aria-label="Fechar menu" onClick={onClose}>
+                        <X size={18} aria-hidden="true" />
+                    </button>
+                )}
+            </header>
+
+            <nav className={styles.navigation} id="sidebar-navigation" aria-label="Navegação principal">
+                <div className={styles.section} role="group" aria-label="Acesso rápido">
+                    <h2 className={styles.sectionTitle}>Acesso rápido</h2>
+                    <SidebarLink
+                        to="/"
+                        label="Início"
+                        icon={<Home size={17} aria-hidden="true" />}
+                        collapsed={collapsed}
+                        onClick={onClose}
+                    />
+                    <SidebarLink
+                        to="/departments"
+                        label="Departamentos"
+                        icon={<Building2 size={17} aria-hidden="true" />}
+                        collapsed={collapsed}
+                        onClick={onClose}
+                    />
+                    {canWrite && (
+                        <>
+                            <SidebarLink
+                                to="/procedures/new"
+                                label="Novo procedimento"
+                                icon={<Plus size={17} aria-hidden="true" />}
+                                collapsed={collapsed}
+                                onClick={onClose}
+                            />
+                            <SidebarLink
+                                to="/drafts"
+                                label="Rascunhos"
+                                icon={<FileText size={17} aria-hidden="true" />}
+                                collapsed={collapsed}
+                                onClick={onClose}
+                            />
+                        </>
+                    )}
+                </div>
+
+                <div className={styles.favorites}>
+                    <h2 className={styles.favoritesTitle}>
+                        <SidebarTooltip label="Favoritos" enabled={collapsed}>
+                            <button
+                                className={styles.favoriteToggle}
+                                type="button"
+                                aria-expanded={showFavorites}
+                                aria-controls="sidebar-favorites"
+                                onClick={toggleFavorites}
+                            >
+                                <span className={styles.itemLabel}>Favoritos</span>
+                                <ChevronDown className={styles.disclosure} size={14} aria-hidden="true" />
+                            </button>
+                        </SidebarTooltip>
+                    </h2>
                     <div
-                        className={
-                            styles.user
-                        }
+                        className={clsx(styles.favoritesList, departments.length > 0 && styles.hasFavorites)}
+                        id="sidebar-favorites"
+                        hidden={!showFavorites}
                     >
-                        <div
-                            className={
-                                styles.avatar
-                            }
-                        >
-                            {user.name
-                                .split(" ")
-                                .map(
-                                    (name) =>
-                                        name[0]
-                                )
-                                .join("")
-                                .slice(0, 2)
-                                .toUpperCase()}
-                        </div>
+                        {favorites.status === "loading" && <p className={styles.hint}>Carregando…</p>}
+                        {favorites.status === "error" && (
+                            <>
+                                <p className={styles.hint}>Favoritos indisponíveis.</p>
+                                <button type="button" className={styles.retry} onClick={reloadFavorites}>
+                                    Tentar novamente
+                                </button>
+                            </>
+                        )}
+                        {favorites.status === "ready" && departments.length === 0 && (
+                            <p className={styles.hint}>Nenhum departamento favorito.</p>
+                        )}
+                        {showFavorites && departments.map(({ id, name }) => {
+                            const expanded = id === expandedDepartmentId;
+                            const path = `/departments/${id}`;
 
-                        <div
-                            className={
-                                styles.userInfo
-                            }
-                        >
-                            <strong>
-                                {user.name}
-                            </strong>
+                            return (
+                                <div key={id}>
+                                    <button
+                                        className={clsx(styles.navItem, styles.departmentToggle)}
+                                        type="button"
+                                        title={name}
+                                        aria-expanded={expanded}
+                                        aria-controls={`favorite-${id}`}
+                                        onClick={() => setSelection({
+                                            routeId: activeDepartmentId,
+                                            departmentId: expanded ? undefined : id,
+                                        })}
+                                    >
+                                        <span className={styles.itemLabel}>{name}</span>
+                                        <ChevronDown className={styles.disclosure} size={14} aria-hidden="true" />
+                                    </button>
 
-                            <span>
-                                {user.role}
-                            </span>
-                        </div>
+                                    <div className={styles.departmentLinks} id={`favorite-${id}`} hidden={!expanded}>
+                                        {expanded && (
+                                            <>
+                                                <SidebarLink
+                                                    to={`${path}/procedures`}
+                                                    label="Procedimentos"
+                                                    icon={<FileText size={15} aria-hidden="true" />}
+                                                    collapsed={false}
+                                                    onClick={onClose}
+                                                    legacyActive={legacyProcedures?.params.departmentId === id}
+                                                />
+                                                <SidebarLink
+                                                    to={`${path}/arquivos`}
+                                                    label="Arquivos"
+                                                    icon={<Files size={15} aria-hidden="true" />}
+                                                    collapsed={false}
+                                                    onClick={onClose}
+                                                />
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {hasRole("Admin") && (
+                    <div className={styles.section} role="group" aria-label="Gerenciamento">
+                        <h2 className={styles.sectionTitle}>Gerenciamento</h2>
+                        <SidebarLink
+                            to="/admin"
+                            label="Administração"
+                            icon={<Settings size={17} aria-hidden="true" />}
+                            collapsed={collapsed}
+                            onClick={onClose}
+                        />
                     </div>
                 )}
-            </aside>
+            </nav>
 
-            {isOpen && (
-                <div
-                    className={
-                        styles.overlay
-                    }
-                    onClick={
-                        onClose
-                    }
-                />
-            )}
-        </>
+            <AccountMenu collapsed={collapsed} onClose={onClose} />
+        </aside>
     );
 }

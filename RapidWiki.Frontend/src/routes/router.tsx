@@ -8,6 +8,7 @@ import { ArquivoForm } from "@/pages/ArquivoForm/ArquivoForm";
 import { Arquivos } from "@/pages/Arquivos/Arquivos";
 import { ChangePassword } from "@/pages/ChangePassword/ChangePassword";
 import { Department } from "@/pages/Department/Department";
+import { Departments } from "@/pages/Departments/Departments";
 import { DocumentationStandard } from "@/pages/DocumentationStandard/DocumentationStandard";
 import { Drafts } from "@/pages/Drafts/Drafts";
 import { Home } from "@/pages/Home/Home";
@@ -53,6 +54,11 @@ export const router = createBrowserRouter([
                     {
                         path: "procedures/drafts",
                         element: <Drafts />,
+                    },
+
+                    {
+                        path: "departments",
+                        element: <Departments />,
                     },
 
                     {

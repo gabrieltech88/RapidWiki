@@ -7,13 +7,6 @@ interface SignInResponse {
     role: string;
 }
 
-interface CurrentUserResponse {
-    id: string;
-    nome: string;
-    role: string;
-    deveAlterarSenha: boolean;
-}
-
 export interface ChangePasswordInput {
     currentPassword: string;
     newPassword: string;
@@ -35,15 +28,24 @@ export async function signIn(
 }
 
 export async function getCurrentUser(): Promise<User> {
-    const response = await api.get<CurrentUserResponse>(
-        "/auth/me"
-    );
+    const { data } = await api.get<unknown>("/auth/me");
+
+    if (
+        typeof data !== "object" ||
+        data === null ||
+        !("id" in data) || typeof data.id !== "string" ||
+        !("nome" in data) || typeof data.nome !== "string" ||
+        !("role" in data) || typeof data.role !== "string" ||
+        !("deveAlterarSenha" in data) || typeof data.deveAlterarSenha !== "boolean"
+    ) {
+        throw new Error("Resposta inválida de GET /auth/me.");
+    }
 
     return {
-        id: response.data.id,
-        name: response.data.nome,
-        role: response.data.role,
-        mustChangePassword: response.data.deveAlterarSenha,
+        id: data.id,
+        name: data.nome,
+        role: data.role,
+        mustChangePassword: data.deveAlterarSenha,
     };
 }
 

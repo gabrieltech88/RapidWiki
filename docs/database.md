@@ -8,6 +8,7 @@ A RapidWiki usa MySQL com EF Core 9.0.19 e o provedor Pomelo 9.0.0. `AddInfrastr
 | --- | --- |
 | `Usuario` | GUID compartilhado com a conta Identity pelo código, nome e indicador `DeveAlterarSenha`. O modelo EF não declara uma FK entre `Usuarios` e `AspNetUsers`. |
 | `Departamento` | GUID e nome com índice único. A associação com usuários delimita o acesso em consultas da aplicação. |
+| `DepartamentoFavorito` | Preferência por conta na tabela `DepartamentosFavoritos`. Chave primária `(UsuarioId, DepartamentoId)`, data de criação em UTC e exclusão em cascata ao excluir o usuário ou o departamento. |
 | `Procedimento` | Título, descrição, conteúdo, status, datas de criação/alteração e departamentos. Autor obrigatório, com exclusão do autor restrita enquanto houver referência. O último atualizador é opcional. |
 | `ProcedimentoRascunho` | Conteúdo e metadados da revisão, editor obrigatório e vínculo com um procedimento. `ProcedimentoId` é único, permitindo até uma revisão por procedimento. |
 | `Arquivo` | Nome, tipo, tamanho em bytes, data e departamentos. O GUID identifica o diretório usado para o conteúdo em disco. |
@@ -26,6 +27,8 @@ erDiagram
     Procedimentos ||--o| ProcedimentosRascunhos : "revisao"
     Usuarios ||--o{ UsuarioDepartamentos : "vinculo"
     Departamentos ||--o{ UsuarioDepartamentos : "vinculo"
+    Usuarios ||--o{ DepartamentosFavoritos : "preferencia"
+    Departamentos ||--o{ DepartamentosFavoritos : "departamento favorito"
     Departamentos ||--o{ ProcedimentoDepartamentos : "vinculo"
     Procedimentos ||--o{ ProcedimentoDepartamentos : "vinculo"
     Departamentos ||--o{ ArquivosDepartamentos : "vinculo"
@@ -44,5 +47,7 @@ As associações de usuários, procedimentos publicados ou em rascunho inicial, 
 ## Migrations e seed
 
 Os arquivos e o snapshot ficam em [Infrastructure/Persistence/Migrations](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/Migrations/). A API usa `Database.MigrateAsync()` antes de atender e em seguida chama `DatabaseSeeder`, que prepara roles e o administrador inicial conforme a configuração.
+
+A migration `AddDepartamentosFavoritos` cria a tabela de preferências. Os dados de acesso continuam definidos pelos vínculos e perfis existentes.
 
 Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migration gerada, snapshot e impacto em registros existentes. Confira o banco selecionado e valide em um MySQL local dedicado. A aplicação não oferece um procedimento operacional versionado para rollback de schema em produção. Consulte [Ambiente local](development.md) e [Publicação](deployment.md).
