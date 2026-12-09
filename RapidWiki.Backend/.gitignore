@@ -25,25 +25,11 @@ out/
 packages/
 .nuget/
 
-# Logs
-*.log
-logs/
-
 # Test results
 TestResults/
 coverage/
 coverage.*
 *.trx
-
-# OS files
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Environment / secrets
-.env
-.env.*
-!.env.example
 
 # ASP.NET secrets/config local
 appsettings.Development.json
