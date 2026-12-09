@@ -1,0 +1,1662 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
+
+
+
+/* =========================================================
+
+   TIPTAP VARIABLES
+
+   ========================================================= */
+
+
+
+body {
+
+    --tt-toolbar-height: 44px;
+
+
+
+    --tt-theme-text:
+
+        var(--color-text-primary);
+
+
+
+    font-family:
+
+        "Inter",
+
+        sans-serif;
+
+
+
+    color:
+
+        var(--tt-theme-text);
+
+
+
+    font-optical-sizing:
+
+        auto;
+
+
+
+    font-weight:
+
+        400;
+
+
+
+    font-style:
+
+        normal;
+
+
+
+    padding:
+
+        0;
+
+
+
+    overscroll-behavior-y:
+
+        none;
+
+}
+
+
+
+/* =========================================================
+
+   GLOBAL
+
+   ========================================================= */
+
+
+
+html,
+
+body {
+
+    overscroll-behavior-x:
+
+        none;
+
+}
+
+
+
+html,
+
+body,
+
+#root,
+
+#app {
+
+    height:
+
+        100%;
+
+
+
+    background-color:
+
+        var(--color-background);
+
+}
+
+
+
+/* =========================================================
+
+   SCROLLBAR
+
+   ========================================================= */
+
+
+
+::-webkit-scrollbar {
+
+    width:
+
+        0.25rem;
+
+
+
+    height:
+
+        0.25rem;
+
+}
+
+
+
+\* {
+
+    scrollbar-width:
+
+        thin;
+
+
+
+    scrollbar-color:
+
+        var(--color-border-primary) transparent;
+
+}
+
+
+
+::-webkit-scrollbar-thumb {
+
+    background-color:
+
+        var(--color-border-primary);
+
+
+
+    border-radius:
+
+        9999px;
+
+}
+
+
+
+::-webkit-scrollbar-track {
+
+    background:
+
+        transparent;
+
+}
+
+
+
+/* =========================================================
+
+   TIPTAP
+
+   ========================================================= */
+
+
+
+.tiptap.ProseMirror {
+
+    font-family:
+
+        "DM Sans",
+
+        sans-serif;
+
+
+
+    color:
+
+        var(--color-text-primary);
+
+
+
+    outline:
+
+        none;
+
+}
+
+
+
+/* =========================================================
+
+   EDITOR WRAPPER
+
+   ========================================================= */
+
+
+
+.simple-editor-wrapper {
+
+    position:
+
+        relative;
+
+
+
+    display:
+
+        flex;
+
+
+
+    flex-direction:
+
+        column;
+
+
+
+    width:
+
+        100%;
+
+
+
+    height:
+
+        600px;
+
+
+
+    min-height:
+
+        500px;
+
+
+
+    overflow:
+
+        hidden;
+
+
+
+    background-color:
+
+        var(--color-background);
+
+}
+
+
+
+.simple-editor-scroll {
+
+    flex:
+
+        1;
+
+
+
+    min-height:
+
+        0;
+
+
+
+    overflow-y:
+
+        auto;
+
+
+
+    overscroll-behavior:
+
+        contain;
+
+}
+
+
+
+/* =========================================================
+
+   BOTÃO TAMANHO DA FONTE
+
+   ========================================================= */
+
+
+
+.simple-editor-wrapper select[title="Tamanho da fonte"] {
+
+    width:
+
+        72px !important;
+
+
+
+    min-width:
+
+        72px !important;
+
+
+
+    height:
+
+        27px !important;
+
+
+
+    min-height:
+
+        27px !important;
+
+
+
+    padding:
+
+        0 4px !important;
+
+
+
+    border-radius:
+
+        5px !important;
+
+
+
+    font-size:
+
+        11px !important;
+
+
+
+    line-height:
+
+        27px !important;
+
+}
+
+
+
+/* =========================================================
+
+   EDITOR CONTENT
+
+   ========================================================= */
+
+
+
+.simple-editor-content {
+
+    display:
+
+        flex;
+
+
+
+    flex-direction:
+
+        column;
+
+
+
+    width:
+
+        100%;
+
+
+
+    max-width:
+
+        960px;
+
+
+
+    min-height:
+
+        100%;
+
+
+
+    margin:
+
+        0 auto;
+
+}
+
+
+
+.simple-editor-content .tiptap.ProseMirror.simple-editor {
+
+    flex:
+
+        1;
+
+
+
+    width:
+
+        100%;
+
+
+
+    min-height:
+
+        100%;
+
+
+
+    padding:
+
+        2rem;
+
+
+
+    color:
+
+        var(--color-text-primary);
+
+}
+
+
+
+/* =========================================================
+
+   BLOCKQUOTE
+
+   ========================================================= */
+
+
+
+.simple-editor {
+
+    blockquote {
+
+        margin:
+
+            1.25rem 0;
+
+
+
+        padding:
+
+            0.35rem 0 0.35rem 1rem;
+
+
+
+        border-left:
+
+            3px solid var(--color-text-muted);
+
+
+
+        color:
+
+            var(--color-text-secondary);
+
+
+
+        p {
+
+            margin:
+
+                0;
+
+        }
+
+    }
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - CARD
+
+   ========================================================= */
+
+
+
+/*
+
+ \* FIXED:
+
+ \*
+
+ \* O card permanece preso na tela.
+
+ \* Quando o editor rolar para a próxima ocorrência,
+
+ \* somente o conteúdo do editor se move.
+
+ */
+
+
+
+.simple-editor-search-and-replace {
+
+    position:
+
+        fixed !important;
+
+
+
+    top:
+
+        calc(var(--tt-toolbar-height) + 8px) !important;
+
+
+
+    right:
+
+        16px !important;
+
+
+
+    left:
+
+        auto !important;
+
+
+
+    z-index:
+
+        1000 !important;
+
+
+
+    width:
+
+        280px !important;
+
+
+
+    max-width:
+
+        calc(100vw - 32px) !important;
+
+
+
+    max-height:
+
+        calc(100dvh - var(--tt-toolbar-height) - 24px);
+
+
+
+    overflow-y:
+
+        auto;
+
+
+
+    border:
+
+        1px solid var(--color-border-primary) !important;
+
+
+
+    border-radius:
+
+        8px !important;
+
+
+
+    background-color:
+
+        var(--color-background-secondary) !important;
+
+
+
+    box-shadow:
+
+        0 12px 30px rgba(0,
+
+            0,
+
+            0,
+
+            0.35) !important;
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - HEADER
+
+   ========================================================= */
+
+
+
+.simple-editor-search-and-replace .tiptap-search-replace-header {
+
+    min-height:
+
+        34px !important;
+
+
+
+    padding:
+
+        5px 8px !important;
+
+
+
+    border-bottom:
+
+        1px solid var(--color-border-primary);
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - CONTADOR
+
+   ========================================================= */
+
+
+
+.simple-editor-search-and-replace .tiptap-search-replace-count {
+
+    color:
+
+        var(--color-text-muted);
+
+
+
+    font-size:
+
+        11px !important;
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - NAVEGAÇÃO
+
+   ========================================================= */
+
+
+
+.simple-editor-search-and-replace .tiptap-search-replace-nav-group {
+
+    gap:
+
+        2px !important;
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - INPUTS
+
+   ========================================================= */
+
+
+
+.simple-editor-search-and-replace .tiptap-search-replace-inputs {
+
+    display:
+
+        flex !important;
+
+
+
+    flex-direction:
+
+        column !important;
+
+
+
+    gap:
+
+        5px !important;
+
+
+
+    padding:
+
+        7px 8px !important;
+
+}
+
+
+
+.simple-editor-search-and-replace [data-field="search-query"],
+
+.simple-editor-search-and-replace [data-field="replace-query"] {
+
+    width:
+
+        100% !important;
+
+
+
+    height:
+
+        30px !important;
+
+
+
+    min-height:
+
+        30px !important;
+
+
+
+    padding:
+
+        0 8px !important;
+
+
+
+    border:
+
+        1px solid var(--color-border-primary) !important;
+
+
+
+    border-radius:
+
+        5px !important;
+
+
+
+    background-color:
+
+        var(--color-background) !important;
+
+
+
+    color:
+
+        var(--color-text-primary) !important;
+
+
+
+    font-family:
+
+        inherit;
+
+
+
+    font-size:
+
+        12px !important;
+
+
+
+    outline:
+
+        none !important;
+
+}
+
+
+
+.simple-editor-search-and-replace [data-field="search-query"]:focus,
+
+.simple-editor-search-and-replace [data-field="replace-query"]:focus {
+
+    border-color:
+
+        var(--color-text-muted) !important;
+
+
+
+    box-shadow:
+
+        0 0 0 2px rgba(255,
+
+            255,
+
+            255,
+
+            0.04);
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - OPÇÕES
+
+   ========================================================= */
+
+
+
+.simple-editor-search-and-replace .tiptap-search-replace-options {
+
+    display:
+
+        grid !important;
+
+
+
+    grid-template-columns:
+
+        repeat(2,
+
+            minmax(0,
+
+                1fr)) !important;
+
+
+
+    gap:
+
+        3px 5px !important;
+
+
+
+    padding:
+
+        3px 8px 6px !important;
+
+}
+
+
+
+.simple-editor-search-and-replace [data-option] {
+
+    min-height:
+
+        26px !important;
+
+
+
+    margin:
+
+        0 !important;
+
+
+
+    padding:
+
+        3px 4px !important;
+
+
+
+    font-size:
+
+        11px !important;
+
+
+
+    white-space:
+
+        nowrap;
+
+}
+
+
+
+.simple-editor-search-and-replace [data-option="use-regex"] {
+
+    grid-column:
+
+        1 / -1;
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - AÇÕES
+
+   ========================================================= */
+
+
+
+.simple-editor-search-and-replace .tiptap-search-replace-actions {
+
+    display:
+
+        flex !important;
+
+
+
+    justify-content:
+
+        flex-end !important;
+
+
+
+    gap:
+
+        4px !important;
+
+
+
+    padding:
+
+        5px 8px 8px !important;
+
+
+
+    border-top:
+
+        1px solid var(--color-border-primary);
+
+}
+
+
+
+.simple-editor-search-and-replace .tiptap-search-replace-actions button {
+
+    min-height:
+
+        28px !important;
+
+
+
+    padding:
+
+        4px 8px !important;
+
+
+
+    font-size:
+
+        11px !important;
+
+}
+
+
+
+/* =========================================================
+
+   SEARCH AND REPLACE - RESULTADOS
+
+   ========================================================= */
+
+
+
+/*
+
+ \* Todas as ocorrências encontradas.
+
+ */
+
+
+
+.simple-editor .find-and-replace-result {
+
+    border-radius:
+
+        3px;
+
+
+
+    background-color:
+
+        rgba(234,
+
+            179,
+
+            8,
+
+            0.32) !important;
+
+
+
+    box-shadow:
+
+        inset 0 -2px 0 rgba(234,
+
+            179,
+
+            8,
+
+            0.85);
+
+}
+
+
+
+/*
+
+ \* Ocorrência atualmente selecionada.
+
+ */
+
+
+
+.simple-editor .find-and-replace-result-current {
+
+    border-radius:
+
+        3px;
+
+
+
+    background-color:
+
+        rgba(249,
+
+            115,
+
+            22,
+
+            0.5) !important;
+
+
+
+    box-shadow:
+
+        inset 0 0 0 1px rgba(249,
+
+            115,
+
+            22,
+
+            0.95),
+
+        inset 0 -2px 0 rgba(249,
+
+            115,
+
+            22,
+
+            1) !important;
+
+}
+
+
+
+/* =========================================================
+
+   TABLE WRAPPER
+
+   ========================================================= */
+
+
+
+.simple-editor {
+
+    .tableWrapper {
+
+        width:
+
+            100%;
+
+
+
+        margin:
+
+            1.5rem 0;
+
+
+
+        overflow-x:
+
+            auto;
+
+    }
+
+}
+
+
+
+/* =========================================================
+
+   TABLE
+
+   ========================================================= */
+
+
+
+.simple-editor {
+
+    table {
+
+        width:
+
+            100%;
+
+
+
+        min-width:
+
+            100%;
+
+
+
+        margin:
+
+            0;
+
+
+
+        border-collapse:
+
+            collapse;
+
+
+
+        table-layout:
+
+            fixed;
+
+    }
+
+
+
+    th,
+
+    td {
+
+        position:
+
+            relative;
+
+
+
+        min-width:
+
+            80px;
+
+
+
+        padding:
+
+            10px 12px;
+
+
+
+        border:
+
+            1px solid var(--color-border-primary);
+
+
+
+        vertical-align:
+
+            top;
+
+
+
+        box-sizing:
+
+            border-box;
+
+    }
+
+
+
+    th {
+
+        background-color:
+
+            var(--color-background-secondary);
+
+
+
+        color:
+
+            var(--color-text-primary);
+
+
+
+        font-weight:
+
+            600;
+
+
+
+        text-align:
+
+            left;
+
+    }
+
+
+
+    td {
+
+        background-color:
+
+            var(--color-background);
+
+
+
+        color:
+
+            var(--color-text-primary);
+
+    }
+
+
+
+    th p,
+
+    td p {
+
+        margin:
+
+            0;
+
+
+
+        min-height:
+
+            1.5em;
+
+    }
+
+
+
+    .selectedCell {
+
+        position:
+
+            relative;
+
+    }
+
+
+
+    .selectedCell::after {
+
+        content:
+
+            "";
+
+
+
+        position:
+
+            absolute;
+
+
+
+        inset:
+
+            0;
+
+
+
+        z-index:
+
+            2;
+
+
+
+        pointer-events:
+
+            none;
+
+
+
+        background-color:
+
+            var(--color-text-selection);
+
+    }
+
+
+
+    .column-resize-handle {
+
+        position:
+
+            absolute;
+
+
+
+        top:
+
+            0;
+
+
+
+        right:
+
+            -2px;
+
+
+
+        bottom:
+
+            0;
+
+
+
+        z-index:
+
+            10;
+
+
+
+        width:
+
+            4px;
+
+
+
+        pointer-events:
+
+            none;
+
+
+
+        background-color:
+
+            var(--color-text-muted);
+
+    }
+
+
+
+    &.resize-cursor {
+
+        cursor:
+
+            col-resize;
+
+    }
+
+}
+
+
+
+/* =========================================================
+
+   TABLE HOVER
+
+   ========================================================= */
+
+
+
+.simple-editor {
+
+    td:hover,
+
+    th:hover {
+
+        background-color:
+
+            var(--color-hover);
+
+    }
+
+
+
+    th:hover {
+
+        background-color:
+
+            var(--color-background-tertiary);
+
+    }
+
+}
+
+
+
+/* =========================================================
+
+   LINKS
+
+   ========================================================= */
+
+
+
+.simple-editor {
+
+    a {
+
+        color:
+
+            inherit;
+
+
+
+        text-decoration:
+
+            underline;
+
+
+
+        text-underline-offset:
+
+            2px;
+
+
+
+        cursor:
+
+            pointer;
+
+    }
+
+}
+
+
+
+/* =========================================================
+
+   INLINE CODE
+
+   ========================================================= */
+
+
+
+.simple-editor {
+
+    code {
+
+        padding:
+
+            2px 5px;
+
+
+
+        border:
+
+            1px solid var(--color-border-primary);
+
+
+
+        border-radius:
+
+            var(--radius-sm);
+
+
+
+        background-color:
+
+            var(--color-background-secondary);
+
+
+
+        color:
+
+            var(--color-text-primary);
+
+
+
+        font-family:
+
+            var(--font-mono);
+
+
+
+        font-size:
+
+            0.875em;
+
+    }
+
+
+
+    pre code {
+
+        padding:
+
+            0;
+
+
+
+        border:
+
+            0;
+
+
+
+        background:
+
+            transparent;
+
+
+
+        color:
+
+            inherit;
+
+
+
+        font-size:
+
+            inherit;
+
+    }
+
+}
+
+
+
+/* =========================================================
+
+   MOBILE
+
+   ========================================================= */
+
+
+
+@media screen and (max-width: 480px) {
+
+    .simple-editor-wrapper {
+
+        height:
+
+            70dvh;
+
+
+
+        min-height:
+
+            420px;
+
+    }
+
+
+
+    .simple-editor-search-and-replace {
+
+        position:
+
+            fixed !important;
+
+
+
+        top:
+
+            calc(var(--tt-toolbar-height) + 6px) !important;
+
+
+
+        left:
+
+            6px !important;
+
+
+
+        right:
+
+            6px !important;
+
+
+
+        width:
+
+            auto !important;
+
+
+
+        max-width:
+
+            none !important;
+
+
+
+        max-height:
+
+            calc(100dvh - var(--tt-toolbar-height) - 12px);
+
+    }
+
+
+
+    .simple-editor-content .tiptap.ProseMirror.simple-editor {
+
+        padding:
+
+            1rem 1.5rem 30vh;
+
+    }
+
+
+
+    .simple-editor {
+
+        .tableWrapper {
+
+            width:
+
+                100%;
+
+
+
+            overflow-x:
+
+                auto;
+
+        }
+
+
+
+        table {
+
+            min-width:
+
+                600px;
+
+        }
+
+
+
+        th,
+
+        td {
+
+            min-width:
+
+                120px;
+
+
+
+            padding:
+
+                8px 10px;
+
+        }
+
+    }
+
+}
+.simple-editor-upload-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+  color: var(--color-text-primary);
+  background: var(--color-background-secondary);
+  border-bottom: 1px solid var(--color-border-primary);
+
+  button {
+    color: inherit;
+    background: var(--color-background-tertiary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+  }
+}

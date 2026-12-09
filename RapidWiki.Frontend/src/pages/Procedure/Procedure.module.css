@@ -1,0 +1,1634 @@
+.page {
+    width: 100%;
+    max-width: 800px;
+
+    margin: 0 auto;
+
+    padding-bottom: 100px;
+}
+
+
+/* =========================
+   Loading
+   ========================= */
+
+.loading {
+    width: 100%;
+    min-height: 300px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: var(--color-text-muted);
+}
+
+.loadingIcon {
+    animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+
+/* =========================
+   Not Found / Error
+   ========================= */
+
+.notFound {
+    width: 100%;
+    max-width: 600px;
+
+    margin: 80px auto 0;
+
+    text-align: center;
+}
+
+.notFound h2 {
+    margin: 0;
+
+    color: var(--color-text-primary);
+
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.notFound p {
+    margin: var(--spacing-sm) 0 var(--spacing-lg);
+
+    color: var(--color-text-muted);
+
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.notFound a {
+    display: inline-flex;
+
+    padding: 7px 10px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.8rem;
+
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
+}
+
+.notFound a:hover {
+    background-color: var(--color-background-secondary);
+
+    color: var(--color-text-primary);
+}
+
+
+/* =========================
+   Breadcrumb
+   ========================= */
+
+.breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 4px;
+
+    margin-bottom: var(--spacing-xl);
+
+    color: var(--color-text-muted);
+
+    font-size: 0.75rem;
+}
+
+.breadcrumb a {
+    transition: color 150ms ease;
+}
+
+.breadcrumb a:hover {
+    color: var(--color-text-primary);
+}
+
+.breadcrumb > span {
+    max-width: 280px;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+
+    white-space: nowrap;
+}
+
+
+/* =========================
+   Header
+   ========================= */
+
+.header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    gap: var(--spacing-lg);
+}
+
+.headerContent {
+    min-width: 0;
+
+    flex: 1;
+}
+
+.header h1 {
+    margin: 0;
+
+    font-size: 2.25rem;
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+}
+
+
+/* =========================
+   Description
+   ========================= */
+
+.description {
+    max-width: 700px;
+
+    margin: var(--spacing-md) 0 0;
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+.page {
+    width: 100%;
+    max-width: 800px;
+
+    margin: 0 auto;
+
+    padding-bottom: 100px;
+}
+
+
+/* =========================
+   Loading
+   ========================= */
+
+.loading {
+    width: 100%;
+    min-height: 300px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: var(--color-text-muted);
+}
+
+.loadingIcon {
+    animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+
+/* =========================
+   Not Found / Error
+   ========================= */
+
+.notFound {
+    width: 100%;
+    max-width: 600px;
+
+    margin: 80px auto 0;
+
+    text-align: center;
+}
+
+.notFound h2 {
+    margin: 0;
+
+    color: var(--color-text-primary);
+
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.notFound p {
+    margin: var(--spacing-sm) 0 var(--spacing-lg);
+
+    color: var(--color-text-muted);
+
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.notFound a {
+    display: inline-flex;
+
+    padding: 7px 10px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.8rem;
+
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
+}
+
+.notFound a:hover {
+    background-color: var(--color-background-secondary);
+
+    color: var(--color-text-primary);
+}
+
+
+/* =========================
+   Breadcrumb
+   ========================= */
+
+.breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 4px;
+
+    margin-bottom: var(--spacing-xl);
+
+    color: var(--color-text-muted);
+
+    font-size: 0.75rem;
+}
+
+.breadcrumb a {
+    transition: color 150ms ease;
+}
+
+.breadcrumb a:hover {
+    color: var(--color-text-primary);
+}
+
+.breadcrumb > span {
+    max-width: 280px;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+
+    white-space: nowrap;
+}
+
+
+/* =========================
+   Header
+   ========================= */
+
+.header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    gap: var(--spacing-lg);
+}
+
+.headerContent {
+    min-width: 0;
+
+    flex: 1;
+}
+
+.header h1 {
+    margin: 0;
+
+    font-size: 2.25rem;
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+}
+
+
+/* =========================
+   Description
+   ========================= */
+
+.description {
+    max-width: 700px;
+
+    margin: var(--spacing-md) 0 0;
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+
+/* =========================
+   Metadata
+   ========================= */
+
+.metadata {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 6px;
+
+    margin-top: var(--spacing-md);
+
+    color: var(--color-text-muted);
+
+    font-size: 0.75rem;
+}
+
+
+/* =========================
+   Departments
+   ========================= */
+
+.departments {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 6px;
+
+    margin-top: var(--spacing-md);
+}
+
+.departmentTag {
+    display: inline-flex;
+    align-items: center;
+
+    min-height: 26px;
+
+    padding: 4px 8px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    background-color: var(--color-background-secondary);
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.72rem;
+
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+}
+
+.departmentTag:hover {
+    border-color: var(--color-border-secondary);
+
+    background-color: var(--color-hover);
+
+    color: var(--color-text-primary);
+}
+
+
+/* =========================
+   Edit button
+   ========================= */
+
+.editButton {
+    display: flex;
+    align-items: center;
+
+    flex-shrink: 0;
+
+    gap: 6px;
+
+    padding: 7px 10px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    background-color: var(--color-background-secondary);
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.8rem;
+
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
+}
+
+.editButton:hover {
+    background-color: var(--color-hover);
+
+    color: var(--color-text-primary);
+}
+
+
+/* =========================
+   Header actions
+   ========================= */
+
+.actions {
+    display: flex;
+    align-items: center;
+
+    flex-shrink: 0;
+
+    gap: 8px;
+}
+
+.deleteButton {
+    display: flex;
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 7px 10px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    background-color: transparent;
+
+    color: #ef4444;
+
+    cursor: pointer;
+
+    font: inherit;
+    font-size: 0.8rem;
+
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+}
+
+.deleteButton:hover:not(:disabled) {
+    border-color: rgba(239, 68, 68, 0.5);
+
+    background-color: rgba(239, 68, 68, 0.08);
+}
+
+.deleteButton:disabled {
+    cursor: not-allowed;
+
+    opacity: 0.55;
+}
+
+
+/* =========================
+   Divider
+   ========================= */
+
+.divider {
+    height: 1px;
+
+    margin: var(--spacing-xl) 0;
+
+    background-color: var(--color-border-primary);
+}
+
+
+/* =========================
+   Procedure content
+   ========================= */
+
+.markdown {
+    color: var(--color-text-primary);
+
+    font-size: 1rem;
+    line-height: 1.75;
+}
+
+
+/* =========================
+   Paragraphs
+   ========================= */
+
+.markdown p {
+    margin: 0.75rem 0;
+}
+
+
+/* =========================
+   Blockquote
+   ========================= */
+
+.markdown blockquote {
+    margin: 1.25rem 0;
+
+    padding:
+        0.25rem
+        0
+        0.25rem
+        1rem;
+
+    border-left:
+        3px solid
+        var(--color-text-muted);
+
+    color:
+        var(--color-text-secondary);
+}
+
+.markdown blockquote p {
+    margin: 0;
+}
+
+
+/* =========================
+   Code Block
+   ========================= */
+
+.markdown pre {
+    margin: 1.25rem 0;
+
+    padding: 1rem 1.15rem;
+
+    border:
+        1px solid
+        var(--color-border-primary);
+
+    border-radius:
+        var(--radius-md);
+
+    background-color:
+        var(--color-background-secondary);
+
+    color:
+        var(--color-text-primary);
+
+    overflow-x: auto;
+
+    line-height: 1.6;
+}
+
+.markdown pre code {
+    padding: 0;
+
+    border: 0;
+
+    background: transparent;
+
+    color: inherit;
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        "Consolas",
+        monospace;
+
+    font-size: 0.875rem;
+}
+
+
+/* =========================
+   Inline code
+   ========================= */
+
+.markdown :not(pre) > code {
+    padding: 2px 5px;
+
+    border-radius: 4px;
+
+    background-color:
+        var(--color-background-secondary);
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        "Consolas",
+        monospace;
+
+    font-size: 0.875em;
+}
+
+
+/* =========================
+   Headings
+   ========================= */
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+    color:
+        var(--color-text-primary);
+
+    font-weight: 600;
+
+    line-height: 1.25;
+}
+
+.markdown h1 {
+    margin:
+        2rem
+        0
+        1rem;
+
+    font-size: 2rem;
+}
+
+.markdown h2 {
+    margin:
+        1.75rem
+        0
+        0.875rem;
+
+    font-size: 1.5rem;
+}
+
+.markdown h3 {
+    margin:
+        1.5rem
+        0
+        0.75rem;
+
+    font-size: 1.25rem;
+}
+
+.markdown h4 {
+    margin:
+        1.25rem
+        0
+        0.625rem;
+
+    font-size: 1.1rem;
+}
+
+
+/* =========================
+   Lists
+   ========================= */
+
+.markdown ul,
+.markdown ol {
+    margin: 1rem 0;
+
+    padding-left: 1.5rem;
+}
+
+.markdown li {
+    margin: 0.25rem 0;
+}
+
+
+/* =========================
+   Links
+   ========================= */
+
+.markdown a {
+    color:
+        var(--color-accent);
+
+    text-decoration:
+        underline;
+
+    text-underline-offset:
+        3px;
+}
+
+
+/* =========================
+   Highlight
+   ========================= */
+
+.markdown mark {
+    padding: 1px 3px;
+
+    border-radius: 3px;
+}
+
+
+/* =========================
+   Images
+   ========================= */
+
+.markdown img {
+    display: block;
+
+    max-width: 100%;
+    height: auto;
+
+    margin: 1.5rem auto;
+
+    border-radius:
+        var(--radius-md);
+}
+
+
+/* =========================
+   Tiptap
+   ========================= */
+
+.markdown :global(.simple-editor) {
+    color:
+        var(--color-text-primary);
+}
+
+
+/* =========================================
+   Tiptap Code Block
+   ========================================= */
+
+.markdown :global(.simple-editor) pre {
+    display: block;
+
+    width: 100%;
+
+    margin: 1.25rem 0;
+
+    padding:
+        1rem
+        1.25rem;
+
+    border:
+        1px solid
+        var(--color-border-primary);
+
+    border-radius: 8px;
+
+    background-color:
+        var(--color-background-secondary) !important;
+
+    color:
+        var(--color-text-primary) !important;
+
+    overflow-x: auto;
+}
+
+.markdown :global(.simple-editor) pre code {
+    display: block;
+
+    padding: 0 !important;
+
+    background:
+        transparent !important;
+
+    color:
+        inherit !important;
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        Consolas,
+        monospace;
+
+    font-size: 0.875rem;
+
+    line-height: 1.6;
+}
+
+
+/* =========================================
+   Tiptap Inline Code
+   ========================================= */
+
+.markdown :global(.simple-editor) :not(pre) > code {
+    padding: 2px 6px;
+
+    border:
+        1px solid
+        var(--color-border-primary);
+
+    border-radius: 5px;
+
+    background-color:
+        var(--color-background-secondary);
+
+    color:
+        var(--color-text-primary);
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        Consolas,
+        monospace;
+
+    font-size: 0.875em;
+
+    box-decoration-break:
+        clone;
+
+    -webkit-box-decoration-break:
+        clone;
+}
+
+
+/* =========================================
+   Tiptap Blockquote
+   ========================================= */
+
+.markdown :global(.simple-editor) blockquote {
+    display: block;
+
+    margin:
+        1.25rem
+        0;
+
+    padding:
+        0.35rem
+        0
+        0.35rem
+        1rem;
+
+    border-left:
+        3px solid
+        var(--color-text-muted) !important;
+
+    color:
+        var(--color-text-secondary);
+}
+
+.markdown :global(.simple-editor) blockquote p {
+    margin: 0;
+}
+
+
+/* =========================================
+   Tiptap Highlight
+   ========================================= */
+
+.markdown :global(.simple-editor) mark {
+    padding: 1px 3px;
+
+    border-radius: 3px;
+}
+
+
+/* =========================
+   Responsive
+   ========================= */
+
+@media (max-width: 640px) {
+    .page {
+        padding-bottom: 60px;
+    }
+
+    .header {
+        flex-direction: column;
+    }
+
+    .header h1 {
+        font-size: 1.8rem;
+    }
+
+    .actions {
+        width: 100%;
+    }
+
+    .editButton,
+    .deleteButton {
+        justify-content: center;
+    }
+
+    .metadata {
+        align-items: flex-start;
+    }
+
+    .description {
+        font-size: 0.9rem;
+    }
+
+    .markdown {
+        font-size: 0.925rem;
+
+        line-height: 1.7;
+    }
+
+    .markdown h1 {
+        font-size: 1.5rem;
+    }
+
+    .markdown h2 {
+        font-size: 1.25rem;
+    }
+
+    .markdown pre {
+        margin-left:
+            calc(
+                var(--spacing-md) *
+                -1
+            );
+
+        margin-right:
+            calc(
+                var(--spacing-md) *
+                -1
+            );
+
+        border-left: 0;
+        border-right: 0;
+
+        border-radius: 0;
+    }
+}
+
+/* =========================
+   Title
+   ========================= */
+
+.titleRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 12px;
+}
+
+
+/* =========================
+   Status
+   ========================= */
+
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 6px;
+
+    min-height: 26px;
+
+    padding: 4px 10px;
+
+    border: 1px solid;
+    border-radius: 999px;
+
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+
+    white-space: nowrap;
+}
+
+.statusBadge::before {
+    content: "";
+
+    width: 6px;
+    height: 6px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background-color: currentColor;
+}
+
+
+/* Publicado */
+
+.statusPublished {
+    color: #22c55e;
+
+    border-color: rgba(34, 197, 94, 0.25);
+
+    background-color: rgba(34, 197, 94, 0.08);
+}
+
+
+/* Rascunho */
+
+.statusDraft {
+    color: #eab308;
+
+    border-color: rgba(234, 179, 8, 0.25);
+
+    background-color: rgba(234, 179, 8, 0.08);
+}
+
+
+/* Fallback */
+
+.statusDefault {
+    color: var(--color-text-secondary);
+
+    border-color: var(--color-border-primary);
+
+    background-color: var(--color-background-secondary);
+}
+
+
+/* =========================
+   Metadata
+   ========================= */
+
+.metadata {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 6px;
+
+    margin-top: var(--spacing-md);
+
+    color: var(--color-text-muted);
+
+    font-size: 0.75rem;
+}
+
+
+/* =========================
+   Departments
+   ========================= */
+
+.departments {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 6px;
+
+    margin-top: var(--spacing-md);
+}
+
+.departmentTag {
+    display: inline-flex;
+    align-items: center;
+
+    min-height: 26px;
+
+    padding: 4px 8px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    background-color: var(--color-background-secondary);
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.72rem;
+
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+}
+
+.departmentTag:hover {
+    border-color: var(--color-border-secondary);
+
+    background-color: var(--color-hover);
+
+    color: var(--color-text-primary);
+}
+
+
+/* =========================
+   Edit button
+   ========================= */
+
+.editButton {
+    display: flex;
+    align-items: center;
+
+    flex-shrink: 0;
+
+    gap: 6px;
+
+    padding: 7px 10px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    background-color: var(--color-background-secondary);
+
+    color: var(--color-text-secondary);
+
+    font-size: 0.8rem;
+
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
+}
+
+.editButton:hover {
+    background-color: var(--color-hover);
+
+    color: var(--color-text-primary);
+}
+
+
+/* =========================
+   Header actions
+   ========================= */
+
+.actions {
+    display: flex;
+    align-items: center;
+
+    flex-shrink: 0;
+
+    gap: 8px;
+}
+
+.deleteButton {
+    display: flex;
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 7px 10px;
+
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+
+    background-color: transparent;
+
+    color: #ef4444;
+
+    cursor: pointer;
+
+    font: inherit;
+    font-size: 0.8rem;
+
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+}
+
+.deleteButton:hover:not(:disabled) {
+    border-color: rgba(239, 68, 68, 0.5);
+
+    background-color: rgba(239, 68, 68, 0.08);
+}
+
+.deleteButton:disabled {
+    cursor: not-allowed;
+
+    opacity: 0.55;
+}
+
+
+/* =========================
+   Divider
+   ========================= */
+
+.divider {
+    height: 1px;
+
+    margin: var(--spacing-xl) 0;
+
+    background-color: var(--color-border-primary);
+}
+
+
+/* =========================
+   Procedure content
+   ========================= */
+
+.markdown {
+    color: var(--color-text-primary);
+
+    font-size: 1rem;
+    line-height: 1.75;
+}
+
+
+/* =========================
+   Paragraphs
+   ========================= */
+
+.markdown p {
+    margin: 0.75rem 0;
+}
+
+
+/* =========================
+   Blockquote
+   ========================= */
+
+.markdown blockquote {
+    margin: 1.25rem 0;
+
+    padding:
+        0.25rem
+        0
+        0.25rem
+        1rem;
+
+    border-left:
+        3px solid
+        var(--color-text-muted);
+
+    color:
+        var(--color-text-secondary);
+}
+
+.markdown blockquote p {
+    margin: 0;
+}
+
+
+/* =========================
+   Code Block
+   ========================= */
+
+.markdown pre {
+    margin: 1.25rem 0;
+
+    padding: 1rem 1.15rem;
+
+    border:
+        1px solid
+        var(--color-border-primary);
+
+    border-radius:
+        var(--radius-md);
+
+    background-color:
+        var(--color-background-secondary);
+
+    color:
+        var(--color-text-primary);
+
+    overflow-x: auto;
+
+    line-height: 1.6;
+}
+
+.markdown pre code {
+    padding: 0;
+
+    border: 0;
+
+    background: transparent;
+
+    color: inherit;
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        "Consolas",
+        monospace;
+
+    font-size: 0.875rem;
+}
+
+
+/* =========================
+   Inline code
+   ========================= */
+
+.markdown :not(pre) > code {
+    padding: 2px 5px;
+
+    border-radius: 4px;
+
+    background-color:
+        var(--color-background-secondary);
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        "Consolas",
+        monospace;
+
+    font-size: 0.875em;
+}
+
+
+/* =========================
+   Headings
+   ========================= */
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+    color:
+        var(--color-text-primary);
+
+    font-weight: 600;
+
+    line-height: 1.25;
+}
+
+.markdown h1 {
+    margin:
+        2rem
+        0
+        1rem;
+
+    font-size: 2rem;
+}
+
+.markdown h2 {
+    margin:
+        1.75rem
+        0
+        0.875rem;
+
+    font-size: 1.5rem;
+}
+
+.markdown h3 {
+    margin:
+        1.5rem
+        0
+        0.75rem;
+
+    font-size: 1.25rem;
+}
+
+.markdown h4 {
+    margin:
+        1.25rem
+        0
+        0.625rem;
+
+    font-size: 1.1rem;
+}
+
+
+/* =========================
+   Lists
+   ========================= */
+
+.markdown ul,
+.markdown ol {
+    margin: 1rem 0;
+
+    padding-left: 1.5rem;
+}
+
+.markdown li {
+    margin: 0.25rem 0;
+}
+
+
+/* =========================
+   Links
+   ========================= */
+
+.markdown a {
+    color:
+        var(--color-accent);
+
+    text-decoration:
+        underline;
+
+    text-underline-offset:
+        3px;
+}
+
+
+/* =========================
+   Highlight
+   ========================= */
+
+.markdown mark {
+    padding: 1px 3px;
+
+    border-radius: 3px;
+}
+
+
+/* =========================
+   Images
+   ========================= */
+
+.markdown img {
+    display: block;
+
+    max-width: 100%;
+    height: auto;
+
+    margin: 1.5rem auto;
+
+    border-radius:
+        var(--radius-md);
+}
+
+
+/* =========================
+   Tiptap
+   ========================= */
+
+.markdown :global(.simple-editor) {
+    color:
+        var(--color-text-primary);
+}
+
+
+/* =========================================
+   Tiptap Code Block
+   ========================================= */
+
+.markdown :global(.simple-editor) pre {
+    display: block;
+
+    width: 100%;
+
+    margin: 1.25rem 0;
+
+    padding:
+        1rem
+        1.25rem;
+
+    border:
+        1px solid
+        var(--color-border-primary);
+
+    border-radius: 8px;
+
+    background-color:
+        var(--color-background-secondary) !important;
+
+    color:
+        var(--color-text-primary) !important;
+
+    overflow-x: auto;
+}
+
+.markdown :global(.simple-editor) pre code {
+    display: block;
+
+    padding: 0 !important;
+
+    background:
+        transparent !important;
+
+    color:
+        inherit !important;
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        Consolas,
+        monospace;
+
+    font-size: 0.875rem;
+
+    line-height: 1.6;
+}
+
+
+/* =========================================
+   Tiptap Inline Code
+   ========================================= */
+
+.markdown :global(.simple-editor) :not(pre) > code {
+    padding: 2px 6px;
+
+    border:
+        1px solid
+        var(--color-border-primary);
+
+    border-radius: 5px;
+
+    background-color:
+        var(--color-background-secondary);
+
+    color:
+        var(--color-text-primary);
+
+    font-family:
+        "JetBrains Mono",
+        "Cascadia Code",
+        Consolas,
+        monospace;
+
+    font-size: 0.875em;
+
+    box-decoration-break:
+        clone;
+
+    -webkit-box-decoration-break:
+        clone;
+}
+
+
+/* =========================================
+   Tiptap Blockquote
+   ========================================= */
+
+.markdown :global(.simple-editor) blockquote {
+    display: block;
+
+    margin:
+        1.25rem
+        0;
+
+    padding:
+        0.35rem
+        0
+        0.35rem
+        1rem;
+
+    border-left:
+        3px solid
+        var(--color-text-muted) !important;
+
+    color:
+        var(--color-text-secondary);
+}
+
+.markdown :global(.simple-editor) blockquote p {
+    margin: 0;
+}
+
+
+/* =========================================
+   Tiptap Highlight
+   ========================================= */
+
+.markdown :global(.simple-editor) mark {
+    padding: 1px 3px;
+
+    border-radius: 3px;
+}
+
+
+/* =========================
+   Responsive
+   ========================= */
+
+@media (max-width: 640px) {
+    .page {
+        padding-bottom: 60px;
+    }
+
+    .header {
+        flex-direction: column;
+    }
+
+    .header h1 {
+        font-size: 1.8rem;
+    }
+
+    .actions {
+        width: 100%;
+    }
+
+    .editButton,
+    .deleteButton {
+        justify-content: center;
+    }
+
+    .metadata {
+        align-items: flex-start;
+    }
+
+    .description {
+        font-size: 0.9rem;
+    }
+
+    .markdown {
+        font-size: 0.925rem;
+
+        line-height: 1.7;
+    }
+
+    .markdown h1 {
+        font-size: 1.5rem;
+    }
+
+    .markdown h2 {
+        font-size: 1.25rem;
+    }
+
+    .markdown pre {
+        margin-left:
+            calc(
+                var(--spacing-md) *
+                -1
+            );
+
+        margin-right:
+            calc(
+                var(--spacing-md) *
+                -1
+            );
+
+        border-left: 0;
+        border-right: 0;
+
+        border-radius: 0;
+    }
+}

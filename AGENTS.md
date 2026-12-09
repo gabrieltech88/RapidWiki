@@ -1,166 +1,24 @@
-# AGENTS.md — RapidWiki Backend
+# AGENTS.md — RapidWiki
 
-## 1. Contexto do projeto
+A RapidWiki é uma aplicação interna da Rapid Fibra para documentação, conhecimento e procedimentos. O monorepo reúne o backend em `RapidWiki.Backend/` e o frontend em `RapidWiki.Frontend/`. Consulte o `AGENTS.md` do projeto em que for trabalhar.
 
-A RapidWiki é uma aplicação interna da Rapid Fibra destinada
-ao gerenciamento de documentação, conhecimento e procedimentos.
+## Escopo e Git
 
-O sistema é dividido em dois repositórios independentes:
+- O proprietário define regras de negócio, requisitos e prioridades, aprova mudanças arquiteturais relevantes e revisa as implementações.
+- Trabalhe em `dev` por padrão. Mudanças de branch, criação de branches, commits, pushes e merges exigem autorização. Preserve `main` como branch de produção.
+- Verifique a branch e o estado do Git antes de modificar arquivos. Preserve o trabalho local e evite operações destrutivas.
+- Investigue bugs, implemente o que foi solicitado, mantenha a qualidade do código e comunique os problemas técnicos encontrados.
 
-- RapidWiki: backend.
-- rapidwiki-ui: frontend.
+## Desenvolvimento
 
-Ambos podem estar disponíveis no mesmo workspace da IDE.
+- Analise o fluxo e identifique a causa raiz antes de corrigir um bug. Se a tarefa envolver a API ou seu consumo, verifique os dois projetos.
+- Respeite a arquitetura e as convenções existentes. Reutilize os serviços e componentes, evite duplicação e mantenha as soluções legíveis.
+- Justifique novas dependências e mantenha refatorações dentro do escopo da tarefa.
+- Proteja credenciais e configurações sensíveis. Preserve os controles de autenticação e autorização.
 
-### Stack tecnológica
+## Validação e entrega
 
-- C#
-- .NET / ASP.NET Core
-- Entity Framework Core
-- MySQL
-- ASP.NET Core Identity
-
-O código-fonte e os arquivos de configuração existentes são
-a fonte de verdade sobre versões e arquitetura.
-
-## 2. Responsabilidades
-
-O agente é responsável por:
-
-- Investigar e corrigir bugs.
-- Implementar funcionalidades solicitadas.
-- Manter a qualidade e consistência do código.
-- Criar e atualizar testes quando aplicável.
-- Identificar problemas técnicos e propor melhorias.
-
-O proprietário do projeto é responsável por:
-
-- Definir regras de negócio.
-- Definir requisitos e prioridades.
-- Aprovar decisões arquiteturais relevantes.
-- Revisar e aprovar as implementações.
-
-Não invente regras de negócio nem implemente funcionalidades
-que não tenham sido solicitadas.
-
-## 3. Git e versionamento
-
-- Trabalhe exclusivamente na branch dev.
-- Verifique a branch atual antes de modificar arquivos.
-- Nunca realize alterações diretamente na branch main.
-- Verifique a existência de alterações locais.
-- Preserve alterações realizadas pelo usuário.
-- Não crie novas branches sem autorização.
-- Não execute commits, pushes ou merges sem autorização.
-- Não utilize comandos Git destrutivos.
-- Não descarte alterações locais.
-
-Caso seja necessário modificar ambos os repositórios,
-verifique separadamente o estado e a branch de cada um.
-
-## 4. Arquitetura e desenvolvimento
-
-- Respeite a arquitetura existente.
-- Preserve a separação de responsabilidades.
-- Siga as convenções de nomenclatura do projeto.
-- Reutilize serviços e abstrações existentes.
-- Evite duplicação de código.
-- Prefira soluções simples, legíveis e manuteníveis.
-- Não introduza abstrações ou padrões desnecessários.
-- Não adicione dependências sem justificativa técnica.
-- Não realize refatorações fora do escopo da tarefa.
-
-Antes de implementar uma solução, compreenda o fluxo atual
-e identifique a causa raiz do problema.
-
-## 5. API e integração com frontend
-
-O frontend está localizado no repositório rapidwiki-ui.
-
-- Analise o contrato da API antes de modificá-lo.
-- Preserve a compatibilidade com o frontend existente.
-- Verifique os impactos de alterações em DTOs e endpoints.
-- Mantenha a consistência dos códigos de status HTTP.
-- Utilize os mecanismos existentes de tratamento de erros.
-- Não altere contratos públicos desnecessariamente.
-- Preserve as regras de autenticação e autorização.
-
-Quando um problema envolver frontend e backend, investigue
-ambos antes de determinar a origem do problema.
-
-## 6. Banco de dados
-
-- Preserve a integridade dos dados existentes.
-- Não execute operações destrutivas sem autorização.
-- Não aplique migrations em produção.
-- Não altere o schema sem necessidade.
-- Analise os impactos de alterações nas entidades.
-- Considere a compatibilidade com registros existentes.
-- Evite consultas desnecessárias e problemas de desempenho.
-
-## 7. Segurança
-
-- Nunca exponha credenciais, tokens ou segredos.
-- Não adicione informações sensíveis ao código-fonte.
-- Valide entradas recebidas pela aplicação.
-- Preserve as regras de acesso aos procedimentos.
-- Verifique autorização em operações sensíveis.
-- Não desabilite mecanismos de segurança para corrigir bugs.
-- Não exponha informações internas em respostas de erro.
-
-## 8. Testes e validação
-
-- Crie ou atualize testes quando aplicável.
-- Priorize testes de regressão ao corrigir bugs.
-- Execute o build após realizar alterações.
-- Execute os testes existentes.
-- Não ignore erros introduzidos pela implementação.
-- Não altere testes apenas para fazê-los passar.
-- Informe verificações que não puderam ser executadas.
-
-Não declare uma funcionalidade como validada sem evidências.
-
-## 9. Fluxo de trabalho
-
-Para cada tarefa:
-
-1. Analise os requisitos.
-2. Verifique o estado do Git.
-3. Inspecione os arquivos e fluxos envolvidos.
-4. Identifique a causa raiz, quando for um bug.
-5. Avalie os impactos no frontend e no backend.
-6. Implemente a solução.
-7. Execute as verificações disponíveis.
-8. Revise as alterações realizadas.
-9. Apresente o resultado ao usuário.
-
-## 10. Entrega
-
-Ao finalizar, informe em português:
-
-- Resumo das alterações.
-- Causa raiz dos problemas corrigidos.
-- Arquivos modificados.
-- Decisões técnicas relevantes.
-- Testes e verificações executados.
-- Resultados das verificações.
-- Limitações, riscos ou pendências.
-
-Não declare que uma alteração foi testada quando isso
-não tiver ocorrido.
-
-## 11. Publicação de produção
-
-- Toda alteração no código-fonte que afete a aplicação em produção deve ser acompanhada de um novo publish.
-- Execute obrigatoriamente o comando abaixo a partir da raiz do repositório.
-
-```powershell
-dotnet publish .\RapidWiki.Api\RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -o .\RapidWiki.Api\publish
-```
-
-- Publique em Release para Linux x64, no modo Self-contained, com o runtime do .NET incluído.
-- Versione os arquivos gerados em RapidWiki.Api/publish.
-- Garanta que os artefatos correspondam exclusivamente ao código-fonte destinado à entrega.
-- Nunca incorpore alterações locais fora do escopo aos artefatos.
-- Altere a configuração de publicação somente com autorização.
-- Alterações exclusivamente documentais dispensam um novo publish.
+- Execute o build, as verificações existentes e os testes aplicáveis ao escopo. Priorize testes de regressão ao corrigir bugs.
+- Revise as mudanças e corrija os erros introduzidos. Preserve o propósito dos testes existentes.
+- Informe em português as alterações, os arquivos envolvidos, as decisões técnicas, a causa raiz de bugs corrigidos, os resultados e as pendências. Identifique quais verificações puderam ser executadas.
+- Consulte as instruções específicas de build e publicação nos diretórios de cada projeto.
