@@ -70,6 +70,12 @@ export function useMenuNavigation<T>({
     autoSelectFirstItem ? 0 : -1
   )
 
+  const [selectionOptions, setSelectionOptions] = useState({ query, autoSelectFirstItem })
+  if (selectionOptions.query !== query || selectionOptions.autoSelectFirstItem !== autoSelectFirstItem) {
+    setSelectionOptions({ query, autoSelectFirstItem })
+    if (query) setSelectedIndex(autoSelectFirstItem ? 0 : -1)
+  }
+
   useEffect(() => {
     const handleKeyboardNavigation = (event: KeyboardEvent) => {
       if (!items.length) return false
@@ -190,12 +196,6 @@ export function useMenuNavigation<T>({
     orientation,
     loopOnTab,
   ])
-
-  useEffect(() => {
-    if (query) {
-      setSelectedIndex(autoSelectFirstItem ? 0 : -1)
-    }
-  }, [query, autoSelectFirstItem])
 
   return {
     selectedIndex: items.length ? selectedIndex : undefined,

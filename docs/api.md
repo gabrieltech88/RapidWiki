@@ -54,6 +54,7 @@ Prefixo `/app/v1/procedimento`. Os handlers e repositórios aplicam o escopo de 
 | --- | --- | --- | --- |
 | `GET /get_procedimentos` | Sessão | Query `page`, `search`, `departamentoId` e `status` | `200`, página de procedimentos |
 | `GET /get_procedimento_by_id/{id}` | Sessão | GUID na rota | `200`, detalhe do procedimento |
+| `GET /{id}/pdf` | Sessão e permissão de leitura | GUID na rota | `200`, PDF para download |
 | `GET /get_procedimento_for_edit/{id}` | `Admin` ou `Editor` | GUID na rota | `200`, detalhe para edição, priorizando a revisão existente de publicado |
 | `GET /get_rascunhos` | `Admin` ou `Editor` | Query `page` e `search` | `200`, página de rascunhos |
 | `POST /create_procedimento` | `Admin` ou `Editor` | `{titulo, descricao, departamentosIds, conteudo, status}` | `201`, GUID do procedimento como string |
@@ -65,6 +66,12 @@ Prefixo `/app/v1/procedimento`. Os handlers e repositórios aplicam o escopo de 
 - O item de procedimento inclui `id`, `titulo`, `descricao`, `conteudo`, `autor` (`{id, nome}`), `atualizadoEm` e `status`. O detalhe adiciona `criadoEm` e `departamentos`, com `{id, nome}` por vínculo.
 - O item de rascunho inclui `id` do procedimento, `titulo`, `descricao`, `autorId`, `autorNome`, `editorId`, `editorNome`, `atualizadoEm` e `possuiVersaoPublicada`.
 - `conteudo` é uma string. O editor atual envia JSON Tiptap serializado dentro da string. A SPA também renderiza Markdown legado. `departamentosIds` é um array com pelo menos um GUID de departamento existente.
+
+### Baixar PDF
+
+`GET /app/v1/procedimento/{id}/pdf` devolve `application/pdf` e `Content-Disposition: attachment` com o nome do procedimento sanitizado e a extensão `.pdf`. A resposta usa `Cache-Control: no-store`. A política CORS expõe `Content-Disposition` para que a SPA leia o nome do arquivo.
+
+O endpoint aplica as mesmas permissões e seleciona a mesma versão que a leitura do procedimento. Devolve `401` sem sessão, `403` quando o perfil não pode ler um rascunho inicial, `404` quando o procedimento não existe ou está fora do escopo do usuário e `503` quando a geração está indisponível ou a capacidade está ocupada.
 
 ## Imagens e arquivos
 

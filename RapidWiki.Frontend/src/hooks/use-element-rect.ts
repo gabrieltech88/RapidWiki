@@ -76,38 +76,31 @@ export function useElementRect({
     return element
   }, [element, enabled])
 
-  const updateRect = useThrottledCallback(
-    () => {
-      if (!enabled || !isClientSide()) return
+  const measureRect = useCallback(() => {
+    if (!enabled || !isClientSide()) return
 
-      const targetElement = getTargetElement()
-      if (!targetElement) {
-        setRect(initialRect)
-        return
-      }
-
-      const newRect = targetElement.getBoundingClientRect()
-      setRect({
-        x: newRect.x,
-        y: newRect.y,
-        width: newRect.width,
-        height: newRect.height,
-        top: newRect.top,
-        right: newRect.right,
-        bottom: newRect.bottom,
-        left: newRect.left,
-      })
-    },
-    throttleMs,
-    [enabled, getTargetElement],
-    { leading: true, trailing: true }
-  )
-
-  useEffect(() => {
-    if (!enabled || !isClientSide()) {
+    const targetElement = getTargetElement()
+    if (!targetElement) {
       setRect(initialRect)
       return
     }
+
+    const newRect = targetElement.getBoundingClientRect()
+    setRect({
+      x: newRect.x,
+      y: newRect.y,
+      width: newRect.width,
+      height: newRect.height,
+      top: newRect.top,
+      right: newRect.right,
+      bottom: newRect.bottom,
+      left: newRect.left,
+    })
+  }, [enabled, getTargetElement])
+  const updateRect = useThrottledCallback(measureRect, throttleMs, { leading: true })
+
+  useEffect(() => {
+    if (!enabled || !isClientSide()) return
 
     const targetElement = getTargetElement()
     if (!targetElement) return
@@ -140,7 +133,7 @@ export function useElementRect({
     }
   }, [enabled, getTargetElement, updateRect, useResizeObserver])
 
-  return rect
+  return enabled ? rect : initialRect
 }
 
 /**

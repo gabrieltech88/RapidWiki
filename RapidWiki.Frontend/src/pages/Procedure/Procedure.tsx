@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 
 
 import {
 
     ChevronRight,
+    Download,
 
     LoaderCircle,
 
@@ -101,6 +102,7 @@ import remarkGfm from "remark-gfm";
 import {
 
     deleteProcedure,
+    downloadProcedurePdf,
 
     getProcedureById,
 
@@ -108,6 +110,7 @@ import {
 
 
 
+import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 
 
@@ -221,6 +224,12 @@ export function Procedure() {
 
 
 
+
+    const notify = useToast();
+    const [exporting, setExporting] = useState(false);
+    const exportRequest = useRef<AbortController | null>(null);
+
+    useEffect(() => () => exportRequest.current?.abort(), [procedureId]);
 
     const isCurrentProcedure =
 
@@ -566,6 +575,28 @@ export function Procedure() {
 
 
 
+
+    async function handleExportPdf() {
+        if (!procedure || exportRequest.current) return;
+
+        const request = new AbortController();
+        exportRequest.current = request;
+        setExporting(true);
+
+        try {
+            await downloadProcedurePdf(procedure.id, request.signal);
+        } catch {
+            if (!request.signal.aborted) {
+                notify({
+                    type: "error",
+                    message: "Não foi possível exportar o PDF. Tente novamente.",
+                });
+            }
+        } finally {
+            exportRequest.current = null;
+            setExporting(false);
+        }
+    }
 
     async function handleDelete() {
 
@@ -1031,89 +1062,55 @@ export function Procedure() {
 
 
 
-                {canEdit && (
-
-                    <div
-
-                        className={
-
-                            styles.actions
-
-                        }
-
+                <div className={styles.actions}>
+                    <button
+                        type="button"
+                        className={`${styles.editButton} ${styles.exportButton}`}
+                        onClick={handleExportPdf}
+                        disabled={exporting}
+                        aria-busy={exporting}
                     >
+                        {exporting
+                            ? <LoaderCircle size={14} className={styles.exportSpinner} aria-hidden />
+                            : <Download size={14} aria-hidden />}
+                        {exporting ? "Exportando PDF…" : "Exportar PDF"}
+                    </button>
 
-                        <Link
-
-                            to={`/procedures/${procedure.id}/edit`}
-
-                            className={
-
-                                styles.editButton
-
-                            }
-
-                        >
-
-                            <Pencil
-
-                                size={14}
-
-                            />
-
-
-
-                            Editar
-
-                        </Link>
-
-
-
-
-
-                        <button
-
-                            type="button"
-
-                            className={
-
-                                styles.deleteButton
-
-                            }
-
-                            onClick={
-
-                                handleDelete
-
-                            }
-
-                            disabled={
-
-                                deleting
-
-                            }
-
-                        >
-
-                            <Trash2
-
-                                size={14}
-
-                            />
-
-
-
-                            {deleting
-
-                                ? "Excluindo..."
-
-                                : "Excluir"}
-
-                        </button>
-
-                    </div>
-
-                )}
+                    {canEdit && (
+                        <>
+                            <Link
+                                to={`/procedures/${procedure.id}/edit`}
+                                className={
+                                    styles.editButton
+                                }
+                            >
+                                <Pencil
+                                    size={14}
+                                />
+                                Editar
+                            </Link>
+                            <button
+                                type="button"
+                                className={
+                                    styles.deleteButton
+                                }
+                                onClick={
+                                    handleDelete
+                                }
+                                disabled={
+                                    deleting
+                                }
+                            >
+                                <Trash2
+                                    size={14}
+                                />
+                                {deleting
+                                    ? "Excluindo..."
+                                    : "Excluir"}
+                            </button>
+                        </>
+                    )}
+                </div>
 
             </header>
 

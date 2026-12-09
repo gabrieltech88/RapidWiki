@@ -29,6 +29,25 @@ dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --la
 
 O perfil `http` define `Development`. O Kestrel configura explicitamente a porta HTTP `8018` em `Program.cs`, prevalecendo sobre a URL do perfil. Use o log de escuta para confirmar a porta. A base local esperada é `http://localhost:8018/app/v1`.
 
+## Instalar o Chromium para a exportação
+
+Instale o PowerShell 7 (`pwsh`) para executar o script fornecido pelo Microsoft.Playwright. Na raiz do monorepo, compile a API usando o SDK do host e instale o Chromium correspondente à versão do pacote.
+
+```sh
+dotnet build ./RapidWiki.Backend/RapidWiki.sln
+pwsh ./RapidWiki.Backend/RapidWiki.Api/bin/Debug/net10.0/playwright.ps1 install chromium
+```
+
+No Linux, o comando abaixo também instala as bibliotecas do sistema em uma distribuição suportada. A instalação dos pacotes de sistema pode exigir privilégios de administrador.
+
+```sh
+pwsh ./RapidWiki.Backend/RapidWiki.Api/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+```
+
+Execute a API e a SPA usando os passos deste guia. Entre com uma conta que possa ler um procedimento, abra a página de leitura e selecione **Exportar PDF**. Use `PLAYWRIGHT_BROWSERS_PATH` se o diretório dos navegadores precisar ser compartilhado. O instalador e o processo da API precisam usar o mesmo valor. Por padrão, o navegador é instalado no cache do usuário.
+
+Para links relativos no PDF, a API usa a origem da requisição. Se o frontend local e a API rodarem em origens distintas e os links apontarem para páginas da SPA, defina `ProcedurePdf__PublicBaseUrl` com sua URL base pública completa.
+
 ## Configurar o frontend
 
 Adicione a configuração abaixo a `RapidWiki.Frontend/.env.local` e reinicie o Vite após mudar o valor.
@@ -56,7 +75,7 @@ Abra `http://localhost:5173`. A política CORS do backend permite essa origem lo
 | `npm run build` | `RapidWiki.Frontend/` | Verifica TypeScript e gera `dist/` |
 | `node --test tests/procedure-content.test.mjs` | `RapidWiki.Frontend/` | Executa regressões existentes de conteúdo do editor |
 
-Como `dist/` é versionado, verifique o diff antes de incluir artefatos em uma entrega. Consulte [Publicação](deployment.md) para gerar a versão de produção.
+`dist/` e `publish/` são ignorados pelo Git. Consulte [Publicação](deployment.md) para gerar a versão de produção.
 
 ## Diagnóstico
 

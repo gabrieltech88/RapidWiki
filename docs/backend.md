@@ -2,14 +2,14 @@
 
 ## Solução e dependências
 
-A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.0. A Application usa MediatR 14.2.0 e AutoMapper 16.2.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 para MySQL. A direção das referências está em [Arquitetura](architecture.md).
+A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa Microsoft.Playwright 1.65.2 e Markdig 1.6.0. A direção das referências está em [Arquitetura](architecture.md).
 
 ## Composição e responsabilidades
 
 - [Api](../RapidWiki.Backend/RapidWiki.Api/) concentra controllers com prefixo `/app/v1`. `Program.cs` configura MediatR, AutoMapper, JSON, CORS, Identity por meio de `AddInfrastructure` e o pipeline HTTP. `CurrentUser` adapta as claims do ASP.NET Core para `ICurrentUser`.
 - [Application](../RapidWiki.Backend/RapidWiki.Application/) agrupa casos de uso por área, como `Auth/`, `Usuario/`, `Departamento/`, `Procedimento/` e `Arquivo/`. Um `Request` descreve a operação e um `Handler` valida e coordena o caso de uso. DTOs e mapeamentos comuns ficam em `Common/`. As interfaces de repositórios, identidade e armazenamento ficam sob `Abstractions/`.
 - [Domain](../RapidWiki.Backend/RapidWiki.Domain/) contém as entidades e estados. Métodos como `Procedimento.Atualizar`, `ProcedimentoRascunho.Atualizar` e `Usuario.ConfirmarTrocaDeSenha` centralizam a atualização dos respectivos objetos.
-- [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
+- [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição e compartilha o navegador de PDF por processo. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
 
 ## Validação e erros
 
@@ -33,6 +33,18 @@ A inclusão usa a unidade de trabalho e trata a violação da chave composta com
 | Excluir procedimento | Remove o procedimento e a revisão associada, quando presente. |
 
 A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. As restrições de perfil e departamento estão em [Autenticação](authentication.md#perfis-e-escopo-de-acesso).
+
+## Exportação de procedimentos para PDF
+
+`ExportarProcedimentoPdfHandler` reaproveita `GetProcedimentoByIdRequest` para aplicar o escopo de departamento, a autorização de rascunhos iniciais e a seleção do conteúdo da página de leitura. A revisão de um procedimento publicado continua exclusiva do fluxo de edição.
+
+A Application depende de `IProcedurePdfService`. A Infrastructure converte JSON Tiptap em HTML com elementos e atributos permitidos e usa Markdig para Markdown legado, incluindo tabelas e tarefas no estilo GitHub. O Chromium do Microsoft.Playwright gera o PDF A4 com texto selecionável, cabeçalho, rodapé e a logo oficial incluída no assembly. O PDF é gerado em memória.
+
+A primeira exportação inicia o navegador. Cada exportação usa um contexto novo, com JavaScript, downloads e service workers desativados. O navegador opera offline e a interceptação atende somente as imagens internas resolvidas no armazenamento. Os links `http`, `https` e `mailto` permanecem clicáveis no PDF. O Markdown é processado com HTML bruto desativado.
+
+A instância do navegador é compartilhada pela API e reiniciada na próxima solicitação se a conexão se perder. Cada processo atende até duas exportações simultâneas, com prazo de 30 segundos por exportação e fechamento do contexto em caso de cancelamento. Capacidade ocupada, falha de inicialização ou renderização e tempo excedido devolvem `503` para a exportação. Os logs de renderização registram a categoria da falha.
+
+Imagens aparecem quando a referência corresponde a um nome válido do armazenamento, inclusive em URLs com host de ambientes anteriores. A exportação aceita JPEG, PNG, WebP e GIF com limites de 5 MiB por imagem e 25 MiB de bytes únicos por documento. Referências externas, imagens ausentes ou fora dos limites recebem uma indicação no conteúdo. A paginação pode reacomodar dimensões para respeitar as margens. Tabelas Tiptap repetem as linhas iniciais de cabeçalho quando elas formam um grupo independente.
 
 ## Imagens e arquivos
 

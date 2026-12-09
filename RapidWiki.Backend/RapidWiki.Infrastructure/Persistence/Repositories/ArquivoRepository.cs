@@ -108,7 +108,7 @@ public class ArquivoRepository : IArquivoRepository
         throw new NotImplementedException();
     }
 
-    public async Task<Arquivo> GetByIdAsync(Guid id)
+    public async Task<Arquivo?> GetByIdAsync(Guid id)
     {
         return await _context.Arquivos.FindAsync(id);
     }

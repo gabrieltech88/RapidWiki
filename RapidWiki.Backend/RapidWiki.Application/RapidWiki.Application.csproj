@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AutoMapper" Version="16.2.0" />
+    <PackageReference Include="AutoMapper" Version="16.3.0" />
     <PackageReference Include="MediatR" Version="14.2.0" />
 
     <ProjectReference Include="..\RapidWiki.Domain\RapidWiki.Domain.csproj" />

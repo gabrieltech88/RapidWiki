@@ -1,48 +1,22 @@
+import { useEffect, useMemo } from "react"
 import throttle from "lodash.throttle"
 
-import { useUnmount } from "@/hooks/use-unmount"
-import { useMemo } from "react"
-
 interface ThrottleSettings {
-  leading?: boolean | undefined
-  trailing?: boolean | undefined
+  leading?: boolean
+  trailing?: boolean
 }
 
-const defaultOptions: ThrottleSettings = {
-  leading: false,
-  trailing: true,
-}
-
-/**
- * A hook that returns a throttled callback function.
- *
- * @param fn The function to throttle
- * @param wait The time in ms to wait before calling the function
- * @param dependencies The dependencies to watch for changes
- * @param options The throttle options
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function useThrottledCallback<T extends (...args: any[]) => any>(
-  fn: T,
+export function useThrottledCallback<Args extends unknown[], Result>(
+  callback: (...args: Args) => Result,
   wait = 250,
-  dependencies: React.DependencyList = [],
-  options: ThrottleSettings = defaultOptions
-): {
-  (this: ThisParameterType<T>, ...args: Parameters<T>): ReturnType<T>
-  cancel: () => void
-  flush: () => void
-} {
+  { leading = false, trailing = true }: ThrottleSettings = {}
+) {
   const handler = useMemo(
-    () => throttle<T>(fn, wait, options),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    dependencies
+    () => throttle(callback, wait, { leading, trailing }),
+    [callback, wait, leading, trailing]
   )
 
-  useUnmount(() => {
-    handler.cancel()
-  })
+  useEffect(() => () => handler.cancel(), [handler])
 
   return handler
 }
-
-export default useThrottledCallback

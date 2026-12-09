@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 
 import { AuthProvider } from "@/contexts/AuthProvider";
-import { ThemeProvider } from "@/contexts/ThemeContext";
+import { ThemeProvider } from "@/contexts/ThemeProvider";
 
 import "@/styles/global.css";
 

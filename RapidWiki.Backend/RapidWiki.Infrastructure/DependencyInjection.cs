@@ -7,6 +7,7 @@ using RapidWiki.Application.Interfaces;
 using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Infrastructure.Persistence.Repositories;
 using RapidWiki.Infrastructure.Services;
+using RapidWiki.Infrastructure.Services.ProcedurePdf;
 using RapidWiki.Infrastructure.Storage;
 
 namespace RapidWiki.Infrastructure;
@@ -43,6 +44,8 @@ public static class DependencyInjection
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IImageStorageService, ImageStorageService>();
+        services.AddSingleton<ChromiumPdfBrowser>();
+        services.AddScoped<IProcedurePdfService, ProcedurePdfService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IAuthService, AuthenticationService>();
         services.AddScoped<IArquivoStorageService, ArquivoStorageService>();
