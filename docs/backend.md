@@ -1,0 +1,40 @@
+# Backend
+
+## Solução e dependências
+
+A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.0. A Application usa MediatR 14.2.0 e AutoMapper 16.2.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 para MySQL. A direção das referências está em [Arquitetura](architecture.md).
+
+## Composição e responsabilidades
+
+- [Api](../RapidWiki.Backend/RapidWiki.Api/) concentra controllers com prefixo `/app/v1`. `Program.cs` configura MediatR, AutoMapper, JSON, CORS, Identity por meio de `AddInfrastructure` e o pipeline HTTP. `CurrentUser` adapta as claims do ASP.NET Core para `ICurrentUser`.
+- [Application](../RapidWiki.Backend/RapidWiki.Application/) agrupa casos de uso por área, como `Auth/`, `Usuario/`, `Departamento/`, `Procedimento/` e `Arquivo/`. Um `Request` descreve a operação e um `Handler` valida e coordena o caso de uso. DTOs e mapeamentos comuns ficam em `Common/`. As interfaces de repositórios, identidade e armazenamento ficam sob `Abstractions/`.
+- [Domain](../RapidWiki.Backend/RapidWiki.Domain/) contém as entidades e estados. Métodos como `Procedimento.Atualizar`, `ProcedimentoRascunho.Atualizar` e `Usuario.ConfirmarTrocaDeSenha` centralizam a atualização dos respectivos objetos.
+- [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
+
+## Validação e erros
+
+O binding usa controllers com `[ApiController]`. Os controllers também verificam dados de transporte, como arquivos vazios e limites de upload. Os handlers validam condições do caso de uso, como departamentos existentes e estados do procedimento. Identity valida operações de conta, inclusive mudança de senha. Para erros HTTP, consulte [API](api.md#erros-e-respostas-http). Ao verificar um contrato, confira a etapa que pode falhar e os handlers efetivamente registrados em `Program.cs`.
+
+## Procedimentos e rascunhos
+
+| Operação | Comportamento |
+| --- | --- |
+| Criar procedimento | Associa o usuário autenticado como autor e exige pelo menos um departamento existente. O request indica `Rascunho` ou `Publicado`. |
+| Salvar rascunho de procedimento nunca publicado | Atualiza o próprio `Procedimento`, mantendo o status `Rascunho`. |
+| Salvar revisão de publicado | Cria ou atualiza o `ProcedimentoRascunho` associado. A leitura continua mostrando a versão publicada e a edição passa a carregar a revisão. |
+| Publicar | Atualiza o `Procedimento` com `Publicado` e remove a revisão associada, se existir. |
+| Excluir rascunho | Descarta a revisão acessível ou remove o procedimento se ele ainda estiver em `Rascunho`. O identificador enviado é o do procedimento. |
+| Excluir procedimento | Remove o procedimento e a revisão associada, quando presente. |
+
+A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. As restrições de perfil e departamento estão em [Autenticação](authentication.md#perfis-e-escopo-de-acesso).
+
+## Imagens e arquivos
+
+| Item | Armazenamento e acesso |
+| --- | --- |
+| Imagem do editor | `ImageStorageService` grava em `Storage:ImagesPath` com nome gerado e extensão definida pelo MIME. O controller aceita JPEG, PNG, WebP e GIF até 5 MiB. A leitura por nome é autenticada. A API retorna uma URL construída com o esquema e host da requisição. |
+| Arquivo de departamento | `ArquivoStorageService` guarda os bytes em `Storage:FilesPath/<id>/<nome>`. O MySQL guarda nome, tipo derivado da extensão, tamanho, data e departamentos. O upload aceita extensões permitidas e até 50 MiB por arquivo, com limite de requisição de 60 MiB. |
+
+O caso de uso de upload de arquivo grava em disco e depois salva os metadados. Em caso de falha tenta limpar o arquivo gerado. A exclusão de arquivo remove os bytes antes de excluir o registro. A listagem e o download aplicam o escopo de departamento para perfis sem acesso global. Consulte a [referência de endpoints de arquivos](api.md#imagens-e-arquivos).
+
+Para executar a API localmente, use [Desenvolvimento](development.md). Para gerar artefatos, use [Publicação](deployment.md).

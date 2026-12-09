@@ -1,78 +1,34 @@
 # AGENTS.md — RapidWiki Backend
 
-## Stack tecnológica
+Siga as [instruções da raiz](../AGENTS.md). Consulte [Backend](../docs/backend.md), [API](../docs/api.md), [Banco de dados](../docs/database.md) e [Autenticação](../docs/authentication.md) conforme o impacto.
 
-- C#
-- .NET / ASP.NET Core
-- Entity Framework Core
-- MySQL
-- ASP.NET Core Identity
+## Onde implementar
 
-O código-fonte e os arquivos de configuração existentes são
-a fonte de verdade sobre versões e arquitetura.
+| Projeto | Orientação |
+| --- | --- |
+| `RapidWiki.Api` | Mantenha rotas, binding, atributos de autorização e respostas HTTP nos controllers. A composição e o pipeline ficam em `Program.cs`. |
+| `RapidWiki.Application` | Organize casos de uso por funcionalidade em pares `Request` e `Handler`, com `Result` ou DTO quando necessário. Coloque regras de orquestração aqui e reutilize as interfaces de `Abstractions/` e os tipos de `Common/`. |
+| `RapidWiki.Domain` | Coloque entidades e enums em `Entities/` e `Enums/`. Preserve as transições e invariantes próprias das entidades, como atualização de procedimento e troca obrigatória de senha. |
+| `RapidWiki.Infrastructure` | Implemente as interfaces de persistência e serviços de Identity e armazenamento. Registre as implementações em `DependencyInjection.cs`. |
 
-## Arquitetura e desenvolvimento
+Respeite as referências da solução. Api usa Application e Infrastructure. Application usa Domain. Infrastructure usa Application e Domain. Domain é independente. Siga os namespaces e nomes do código vizinho, com PascalCase em tipos e membros públicos e `_camelCase` em campos privados.
 
-- Respeite a arquitetura existente.
-- Preserve a separação de responsabilidades.
-- Siga as convenções de nomenclatura do projeto.
-- Reutilize serviços e abstrações existentes.
-- Evite duplicação de código.
-- Prefira soluções simples, legíveis e manuteníveis.
-- Não introduza abstrações ou padrões desnecessários.
-- Não adicione dependências sem justificativa técnica.
-- Não realize refatorações fora do escopo da tarefa.
+## Persistência, API e acesso
 
-Antes de implementar uma solução, compreenda o fluxo atual
-e identifique a causa raiz do problema.
+- Use os repositórios existentes, `RapidWikiDbContext` e `IUnitOfWork`. Avalie as relações e os registros existentes antes de alterar mapeamentos. Revise consultas, projeções, filtros e migrations junto com o caso de uso.
+- Mantenha validações de transporte e upload no controller e condições do caso de uso no handler. Confira quais exception handlers `Program.cs` registra antes de alterar o mapeamento HTTP. Preserve códigos, formatos de erro e contratos dos consumidores.
+- Use `ICurrentUser`, as roles e os filtros por departamento existentes. Confira os escopos de leitura, escrita e rascunhos. Preserve a distinção entre atributos do controller e regras do caso de uso.
+- Confira o par banco/disco em mudanças de armazenamento e evite expor detalhes internos nas respostas.
 
-## API e integração com frontend
+## Comandos
 
-O frontend está localizado em `RapidWiki.Frontend/`.
-
-- Analise o contrato da API antes de modificá-lo.
-- Preserve a compatibilidade com o frontend existente.
-- Verifique os impactos de alterações em DTOs e endpoints.
-- Mantenha a consistência dos códigos de status HTTP.
-- Utilize os mecanismos existentes de tratamento de erros.
-- Não altere contratos públicos desnecessariamente.
-- Preserve as regras de autenticação e autorização.
-
-Quando um problema envolver frontend e backend, investigue
-ambos antes de determinar a origem do problema.
-
-## Banco de dados
-
-- Preserve a integridade dos dados existentes.
-- Não execute operações destrutivas sem autorização.
-- Não aplique migrations em produção.
-- Não altere o schema sem necessidade.
-- Analise os impactos de alterações nas entidades.
-- Considere a compatibilidade com registros existentes.
-- Evite consultas desnecessárias e problemas de desempenho.
-
-## Segurança
-
-- Nunca exponha credenciais, tokens ou segredos.
-- Não adicione informações sensíveis ao código-fonte.
-- Valide entradas recebidas pela aplicação.
-- Preserve as regras de acesso aos procedimentos.
-- Verifique autorização em operações sensíveis.
-- Não desabilite mecanismos de segurança para corrigir bugs.
-- Não exponha informações internas em respostas de erro.
-
-## Publicação de produção
-
-- Toda alteração no código-fonte que afete a aplicação em produção deve ser acompanhada de um novo publish.
-- Execute o comando abaixo a partir da raiz do monorepo.
+Execute os comandos abaixo da raiz do monorepo.
 
 ```powershell
-dotnet publish .\RapidWiki.Backend\RapidWiki.Api\RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -o .\RapidWiki.Backend\RapidWiki.Api\publish
+dotnet build ./RapidWiki.Backend/RapidWiki.sln
+dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --launch-profile http
 ```
 
-- Publique em Release para Linux x64, no modo Self-contained, com o runtime do .NET incluído.
-- Versione os arquivos gerados em `RapidWiki.Backend/RapidWiki.Api/publish/`.
-- Garanta que os artefatos correspondam exclusivamente ao código-fonte destinado à entrega.
-- Nunca incorpore alterações locais fora do escopo aos artefatos.
-- Altere a configuração de publicação somente com autorização.
-- Alterações de documentação ou movimentações que preservem o código e os artefatos dispensam novo publish.
+Antes de iniciar, siga o [guia de ambiente local](../docs/development.md). A inicialização aplica migrations e seed no banco configurado.
+
+Para mudanças no código-fonte do backend que afetem a produção, gere o publish Release self-contained para Linux x64 conforme o [guia de publicação](../docs/deployment.md). Preserve a política de versionar os artefatos e confira se correspondem ao código da entrega. Mudanças documentais dispensam novo publish.
