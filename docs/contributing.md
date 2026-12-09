@@ -1,35 +1,83 @@
 # Contribuição
 
-O monorepo concentra a [solução .NET](../RapidWiki.Backend/) e a [SPA](../RapidWiki.Frontend/). Uma mudança de contrato deve considerar o controller, o DTO ou request e o serviço consumidor. As decisões de negócio e as mudanças arquiteturais relevantes passam pelo proprietário do projeto.
+Antes de começar, leia o [README](../README.md), o [AGENTS.md](../AGENTS.md) e os guias pertinentes à tarefa. Consulte o [guia de ambiente local](development.md) para configurar as ferramentas e o [mapa de arquitetura](architecture.md) para identificar as camadas afetadas. As decisões de negócio e as mudanças arquiteturais relevantes passam pelo proprietário do projeto.
 
-## Branches e Pull Requests
+## Branches e revisão
 
-`main` é a linha de produção e a branch padrão no GitHub. `dev` é a referência de desenvolvimento. Mudanças de branch, criação de branches, commits, pushes, abertura de PRs e merges por agentes exigem autorização, conforme o [AGENTS.md](../AGENTS.md).
+`main` é a branch padrão no GitHub e a linha de produção. `dev` é a branch de desenvolvimento e a base de todas as tarefas. Ambas são protegidas e só recebem alterações por Pull Request. É proibido fazer push direto para `main` ou `dev`.
 
-Fluxo recomendado para uma contribuição autorizada
+Use uma branch e uma worktree por tarefa, com um único objetivo por PR.
 
-1. Confira a branch e o trabalho local. Use `dev` como base para a branch da tarefa.
-2. Escolha um nome curto, como `feature/<assunto>`, `fix/<assunto>` ou `docs/<assunto>`, de acordo com o trabalho.
-3. Mantenha as mudanças focadas e revise o diff. Para contrato, autenticação ou persistência, registre impactos e atualize o guia correspondente.
-4. Abra o PR para `dev` com objetivo, mudanças, validações e itens pendentes. A promoção de `dev` para `main` depende de revisão e autorização.
-5. Gere e confira artefatos quando o código afetar produção, conforme o [guia de publicação](deployment.md).
+| Branch | Uso |
+| --- | --- |
+| `feature/*` | Novas funcionalidades |
+| `fix/*` | Correções |
+| `refactor/*` | Refatorações |
 
-Em consulta pública ao GitHub em 9 de dezembro de 2026, `main` e `dev` apareceram como não protegidas e sem regras ativas visíveis para essas branches. A consulta pública não confirma configurações administrativas como os métodos de merge habilitados. As convenções de branches e revisão acima são orientações do projeto. [Repositório oficial](https://github.com/gabrieltech88/RapidWiki)
+Para uma tarefa de documentação com branch indicada na solicitação, use o nome autorizado, como `docs/<assunto>`.
 
-## Convenções de commits e código
+Gabriel Ramos é o mantenedor responsável por revisar, aprovar e integrar os PRs. Seu bypass administrativo é restrito a operações via Pull Request. Os demais colaboradores devem submeter suas alterações à revisão do mantenedor.
 
-O histórico usa tanto mensagens descritivas quanto prefixos como `docs:`, `fix:` e `build:`. Recomenda-se assunto curto que descreva a mudança, com escopo opcional, como `docs(api): atualiza contratos de procedimentos`.
+## Criar e usar uma worktree
 
-Siga as convenções do código vizinho. No backend, respeite a direção das dependências, mantenha regras no domínio ou no handler conforme a responsabilidade e preserve códigos HTTP e filtros de acesso. No frontend, reutilize componentes e serviços, mantenha os tipos e trate carregamento, estados vazios e erros. Consulte as instruções do [backend](../RapidWiki.Backend/AGENTS.md) e do [frontend](../RapidWiki.Frontend/AGENTS.md).
+No checkout principal, confira o estado do Git e preserve o trabalho local antes de trocar de branch. Atualize a `dev` com avanço rápido (`--ff-only`). Se a atualização falhar, resolva a causa antes de criar a worktree.
 
-## Primeira contribuição
+```powershell
+git status --short --branch
+git switch dev
+git pull --ff-only origin dev
+git worktree add -b feature/favoritos ../RapidWiki-favoritos dev
+git worktree list
+```
 
-1. Leia o [README](../README.md) e prepare o [ambiente local](development.md).
-2. Identifique as camadas afetadas no [mapa de arquitetura](architecture.md). Use o guia da área para seguir o fluxo real.
-3. Rode verificações proporcionais e registre o resultado. Uma alteração de documentação pede revisão de conteúdo, links, exemplos e diagramas.
+Abra a pasta da tarefa no editor ou agente de sua preferência. O exemplo abaixo usa o VS Code.
+
+```powershell
+cd ../RapidWiki-favoritos
+code .
+git status --short --branch
+```
+
+Se a mudança afetar um contrato HTTP, confira o controller, o DTO ou request e o serviço consumidor. Siga as convenções do código vizinho e as instruções do [backend](../RapidWiki.Backend/AGENTS.md) e do [frontend](../RapidWiki.Frontend/AGENTS.md). Registre os impactos e atualize os guias pertinentes quando mudar contratos, autenticação ou persistência.
+
+Revise o diff e execute verificações proporcionais à mudança. Em tarefas documentais, confira conteúdo, links, exemplos e diagramas. Quando o código afetar a produção, gere e confira os artefatos conforme o [guia de publicação](deployment.md).
+
+## Enviar a tarefa para revisão
+
+Na worktree, adicione os arquivos da tarefa ao índice, confira o conteúdo do commit e publique a branch. Prefira mensagens curtas e descritivas, com prefixo e escopo quando ajudarem, como `docs(api): atualiza contratos de procedimentos`.
+
+```powershell
+git status --short
+git diff
+git add -- RapidWiki.Frontend/src/
+git diff --cached
+git commit -m "feat: adiciona favoritos"
+git push -u origin feature/favoritos
+```
+
+Ajuste o caminho de `git add` aos arquivos da sua tarefa. No GitHub, abra o PR da branch da tarefa para `dev` e descreva o objetivo, as mudanças, as verificações e as pendências. Gabriel Ramos faz a integração por **Squash Merge** após a revisão e aprovação.
+
+## Remover a worktree
+
+Depois que o PR for integrado, confirme que a worktree está limpa. No exemplo, o primeiro comando é executado na pasta da tarefa. Os demais voltam ao checkout principal, atualizam a `dev` e removem a worktree.
+
+```powershell
+git status --short
+cd ../RapidWiki
+git switch dev
+git pull --ff-only origin dev
+git worktree remove ../RapidWiki-favoritos
+git worktree list
+```
+
+Se houver alterações locais ou a remoção falhar, confira o estado da worktree e preserve os arquivos antes de tentar de novo.
+
+## Promover uma versão para produção
+
+Quando a `dev` estiver pronta para uma nova versão, abra um PR de `dev` para `main`. Após revisar e aprovar o PR, Gabriel Ramos integra a versão por **Merge Commit**. Siga o [guia de publicação](deployment.md) para os procedimentos de produção.
 
 ## Trabalho com agentes de IA
 
-Ao delegar uma tarefa, inclua contexto, objetivo, critérios de aceitação, limites do escopo e verificações esperadas. Aponte o [AGENTS.md](../AGENTS.md) e os guias pertinentes. Para Claude Code, a entrada é [CLAUDE.md](../CLAUDE.md). Use exemplos sintéticos e preserve dados e configurações sensíveis.
+Ao delegar uma tarefa, informe contexto, objetivo, critérios de aceitação, limites e verificações esperadas. Aponte o [AGENTS.md](../AGENTS.md) e os guias pertinentes. Para Claude Code, a entrada é [CLAUDE.md](../CLAUDE.md). Use exemplos sintéticos e preserve dados e configurações sensíveis.
 
-O desenvolvedor responde pelo diff gerado. Revise a integração com o fluxo real, a compatibilidade dos contratos, permissões, impacto nos dados e a evidência de validação. Confirme as operações Git e de produção antes de autorizá-las.
+O colaborador revisa o diff gerado antes de submetê-lo, incluindo a integração com o fluxo real, os contratos, as permissões, o impacto nos dados e as verificações. Operações Git e de produção por agentes seguem as autorizações descritas no [AGENTS.md](../AGENTS.md).
