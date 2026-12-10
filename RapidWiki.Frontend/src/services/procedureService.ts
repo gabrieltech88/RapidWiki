@@ -724,3 +724,42 @@ export async function getHomeProcedures(
             ),
     };
 }
+
+function getPdfFileName(disposition: unknown): string {
+    if (typeof disposition !== "string") return "procedimento.pdf";
+
+    const encoded = /(?:^|;)\s*filename\*=UTF-8'[^']*'([^;]+)/i.exec(disposition)?.[1];
+    if (encoded) {
+        try {
+            return decodeURIComponent(encoded.trim());
+        } catch {
+            // Use the ASCII filename if the extended value is malformed.
+        }
+    }
+
+    const plain = /(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i.exec(disposition);
+    return plain?.[1] ?? plain?.[2]?.trim() ?? "procedimento.pdf";
+}
+
+export async function downloadProcedurePdf(id: string, signal: AbortSignal): Promise<void> {
+    const response = await api.get<Blob>(`/procedimento/${encodeURIComponent(id)}/pdf`, {
+        responseType: "blob",
+        signal,
+    });
+    if (response.data.type !== "application/pdf" || response.data.size === 0) {
+        throw new Error("A API não retornou um PDF.");
+    }
+
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = getPdfFileName(response.headers["content-disposition"]);
+
+    try {
+        document.body.append(link);
+        link.click();
+    } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+}

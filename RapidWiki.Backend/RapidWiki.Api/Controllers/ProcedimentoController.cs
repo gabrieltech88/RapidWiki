@@ -1,10 +1,13 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateProcedimento;
 using RapidWiki.Application.DeleteProcedimento;
 using RapidWiki.Application.DeleteRascunho;
+using RapidWiki.Application.Exceptions;
+using RapidWiki.Application.ExportarProcedimentoPdf;
 using RapidWiki.Application.GetProcedimentoById;
 using RapidWiki.Application.GetProcedimentoForEdit;
 using RapidWiki.Application.GetProcedimentosRequest;
@@ -46,6 +49,30 @@ public class ProcedimentoController : ControllerBase
     {
         var result = await _sender.Send(new GetProcedimentoByIdRequest(id));
         return Ok(result);
+    }
+
+    [Authorize]
+    [HttpGet("{id:guid}/pdf")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ExportarProcedimentoPdf(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var requestOrigin = UriHelper.BuildAbsolute(Request.Scheme, Request.Host);
+            var result = await _sender.Send(new ExportarProcedimentoPdfRequest(id, requestOrigin), cancellationToken);
+            return File(result.Content, "application/pdf", result.FileName);
+        }
+        catch (KeyNotFoundException)
+        {
+            return Problem(statusCode: StatusCodes.Status404NotFound, title: "Procedimento não encontrado.");
+        }
+        catch (ProcedurePdfUnavailableException exception)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: exception.Message);
+        }
     }
 
     [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]

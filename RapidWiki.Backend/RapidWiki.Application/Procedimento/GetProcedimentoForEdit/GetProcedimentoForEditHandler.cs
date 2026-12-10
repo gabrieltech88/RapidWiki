@@ -64,7 +64,8 @@ public class GetProcedimentoForEditHandler
                 .GetByIdByUserAsync(
                     request.Id,
                     usuarioId,
-                    isAdmin
+                    isAdmin,
+                    cancellationToken
                 );
 
 

@@ -85,7 +85,7 @@ public class ImageStorageService : IImageStorageService
         var filePath =
             Path.Combine(_storagePath, fileName);
 
-        if (!File.Exists(filePath))
+        if (!File.Exists(filePath) || new FileInfo(filePath).LinkTarget is not null)
             return Task.FromResult<(Stream Stream, string ContentType)?>(null);
 
         Stream stream =

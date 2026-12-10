@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 
 
 import {
 
     ChevronRight,
+    Download,
 
     LoaderCircle,
 
@@ -28,79 +29,12 @@ import {
 
 
 
-import {
-
-    EditorContent,
-
-    useEditor,
-
-} from "@tiptap/react";
-
-
-
-import { StarterKit } from "@tiptap/starter-kit";
-
-import { WikiImage } from "@/components/tiptap-node/image-node/wiki-image";
-import { parseTiptapJson, removeImageUploadNodes } from "@/lib/procedure-content";
-import { TableKit } from "@tiptap/extension-table";
-
-
-
-import {
-
-    TaskItem,
-
-    TaskList,
-
-} from "@tiptap/extension-list";
-
-
-
-import { TextAlign } from "@tiptap/extension-text-align";
-
-import { Typography } from "@tiptap/extension-typography";
-
-import { TextStyleKit } from "@tiptap/extension-text-style";
-
-import { Highlight } from "@tiptap/extension-highlight";
-
-import { Subscript } from "@tiptap/extension-subscript";
-
-import { Superscript } from "@tiptap/extension-superscript";
-
-
-
-import { HorizontalRule } from "@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension";
-
-
-
-import "@/components/tiptap-node/blockquote-node/blockquote-node.scss";
-
-import "@/components/tiptap-node/code-block-node/code-block-node.scss";
-
-import "@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node.scss";
-
-import "@/components/tiptap-node/list-node/list-node.scss";
-
-import "@/components/tiptap-node/image-node/image-node.scss";
-
-import "@/components/tiptap-node/heading-node/heading-node.scss";
-
-import "@/components/tiptap-node/paragraph-node/paragraph-node.scss";
-
-import "@/components/tiptap-templates/simple/simple-editor.scss";
-
-
-
-import ReactMarkdown from "react-markdown";
-
-import remarkGfm from "remark-gfm";
-
-
+import { ProcedureContent } from "./ProcedureContent";
 
 import {
 
     deleteProcedure,
+    downloadProcedurePdf,
 
     getProcedureById,
 
@@ -108,6 +42,7 @@ import {
 
 
 
+import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 
 
@@ -222,6 +157,12 @@ export function Procedure() {
 
 
 
+    const notify = useToast();
+    const [exporting, setExporting] = useState(false);
+    const exportRequest = useRef<AbortController | null>(null);
+
+    useEffect(() => () => exportRequest.current?.abort(), [procedureId]);
+
     const isCurrentProcedure =
 
         loadState.procedureId === procedureId;
@@ -269,120 +210,6 @@ export function Procedure() {
         hasRole("Admin") ||
 
         hasRole("Editor");
-
-
-
-
-
-    const editor = useEditor({
-
-        editable: false,
-
-
-
-        immediatelyRender: false,
-
-
-
-        editorProps: {
-
-            attributes: {
-
-                class: "simple-editor",
-
-                "aria-label":
-
-                    "Conteúdo do procedimento",
-
-            },
-
-        },
-
-
-
-        extensions: [
-
-            StarterKit.configure({
-
-                horizontalRule: false,
-
-
-
-                link: {
-
-                    openOnClick: true,
-
-                    enableClickSelection: true,
-
-                },
-
-            }),
-
-
-
-            TextStyleKit,
-
-
-
-            HorizontalRule,
-
-
-
-            TextAlign.configure({
-
-                types: [
-
-                    "heading",
-
-                    "paragraph",
-
-                ],
-
-            }),
-
-
-
-            TaskList,
-
-
-
-            TaskItem.configure({
-
-                nested: true,
-
-            }),
-
-
-
-            Highlight.configure({
-
-                multicolor: true,
-
-            }),
-
-
-
-            WikiImage,
-
-            TableKit,
-
-            Typography,
-
-
-
-            Superscript,
-
-
-
-            Subscript,
-
-        ],
-
-
-
-        content: "",
-
-    });
 
 
 
@@ -504,68 +331,27 @@ export function Procedure() {
 
 
 
-    useEffect(() => {
+    async function handleExportPdf() {
+        if (!procedure || exportRequest.current) return;
 
-        if (
+        const request = new AbortController();
+        exportRequest.current = request;
+        setExporting(true);
 
-            !editor ||
-
-            !procedure
-
-        ) {
-
-            return;
-
-        }
-
-
-
-
-
-        const content =
-
-            parseTiptapJson(
-
-                procedure.content
-
-            );
-
-
-
-
-
-        if (!content) {
-
-            return;
-
-        }
-
-
-
-
-
-        editor.commands.setContent(
-            removeImageUploadNodes(content),
-
-            {
-
-                emitUpdate: false,
-
+        try {
+            await downloadProcedurePdf(procedure.id, request.signal);
+        } catch {
+            if (!request.signal.aborted) {
+                notify({
+                    type: "error",
+                    message: "Não foi possível exportar o PDF. Tente novamente.",
+                });
             }
-
-        );
-
-    }, [
-
-        editor,
-
-        procedure,
-
-    ]);
-
-
-
-
+        } finally {
+            exportRequest.current = null;
+            setExporting(false);
+        }
+    }
 
     async function handleDelete() {
 
@@ -720,18 +506,6 @@ export function Procedure() {
         );
 
     }
-
-
-
-
-
-    const isTiptapContent =
-
-        parseTiptapJson(
-
-            procedure.content
-
-        ) !== null;
 
 
 
@@ -1031,89 +805,55 @@ export function Procedure() {
 
 
 
-                {canEdit && (
-
-                    <div
-
-                        className={
-
-                            styles.actions
-
-                        }
-
+                <div className={styles.actions}>
+                    <button
+                        type="button"
+                        className={`${styles.editButton} ${styles.exportButton}`}
+                        onClick={handleExportPdf}
+                        disabled={exporting}
+                        aria-busy={exporting}
                     >
+                        {exporting
+                            ? <LoaderCircle size={14} className={styles.exportSpinner} aria-hidden />
+                            : <Download size={14} aria-hidden />}
+                        {exporting ? "Exportando PDF…" : "Exportar PDF"}
+                    </button>
 
-                        <Link
-
-                            to={`/procedures/${procedure.id}/edit`}
-
-                            className={
-
-                                styles.editButton
-
-                            }
-
-                        >
-
-                            <Pencil
-
-                                size={14}
-
-                            />
-
-
-
-                            Editar
-
-                        </Link>
-
-
-
-
-
-                        <button
-
-                            type="button"
-
-                            className={
-
-                                styles.deleteButton
-
-                            }
-
-                            onClick={
-
-                                handleDelete
-
-                            }
-
-                            disabled={
-
-                                deleting
-
-                            }
-
-                        >
-
-                            <Trash2
-
-                                size={14}
-
-                            />
-
-
-
-                            {deleting
-
-                                ? "Excluindo..."
-
-                                : "Excluir"}
-
-                        </button>
-
-                    </div>
-
-                )}
+                    {canEdit && (
+                        <>
+                            <Link
+                                to={`/procedures/${procedure.id}/edit`}
+                                className={
+                                    styles.editButton
+                                }
+                            >
+                                <Pencil
+                                    size={14}
+                                />
+                                Editar
+                            </Link>
+                            <button
+                                type="button"
+                                className={
+                                    styles.deleteButton
+                                }
+                                onClick={
+                                    handleDelete
+                                }
+                                disabled={
+                                    deleting
+                                }
+                            >
+                                <Trash2
+                                    size={14}
+                                />
+                                {deleting
+                                    ? "Excluindo..."
+                                    : "Excluir"}
+                            </button>
+                        </>
+                    )}
+                </div>
 
             </header>
 
@@ -1135,59 +875,7 @@ export function Procedure() {
 
 
 
-            <div
-
-                className={
-
-                    styles.markdown
-
-                }
-
-            >
-
-                {isTiptapContent ? (
-
-                    <div className="procedure-tiptap-viewer">
-
-                        <EditorContent
-
-                            editor={
-
-                                editor
-
-                            }
-
-                            role="presentation"
-
-                            className="simple-editor-content"
-
-                        />
-
-                    </div>
-
-                ) : (
-
-                    <ReactMarkdown
-
-                        remarkPlugins={[
-
-                            remarkGfm,
-
-                        ]}
-
-                    >
-
-                        {
-
-                            procedure.content
-
-                        }
-
-                    </ReactMarkdown>
-
-                )}
-
-            </div>
+            <ProcedureContent content={procedure.content} />
 
         </article>
 

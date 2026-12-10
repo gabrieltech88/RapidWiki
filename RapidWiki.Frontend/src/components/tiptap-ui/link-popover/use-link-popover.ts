@@ -107,25 +107,16 @@ export function shouldShowLinkButton(props: {
  */
 export function useLinkHandler(props: LinkHandlerProps) {
   const { editor, onSetLink } = props
-  const [url, setUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!editor) return
-
-    // Get URL immediately on mount
-    const { href } = editor.getAttributes("link")
-
-    if (isLinkActive(editor) && url === null) {
-      setUrl(href || "")
-    }
-  }, [editor, url])
+  const [editedUrl, setUrl] = useState<string | null>(null)
+  const href: unknown = editor?.getAttributes("link").href
+  const url = editedUrl ?? (isLinkActive(editor) && typeof href === "string" ? href : "")
 
   useEffect(() => {
     if (!editor) return
 
     const updateLinkState = () => {
-      const { href } = editor.getAttributes("link")
-      setUrl(href || "")
+      const href: unknown = editor.getAttributes("link").href
+      setUrl(typeof href === "string" ? href : "")
     }
 
     editor.on("selectionUpdate", updateLinkState)

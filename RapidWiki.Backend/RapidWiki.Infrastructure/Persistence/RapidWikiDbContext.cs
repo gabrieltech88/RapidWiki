@@ -12,6 +12,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     }
 
     public DbSet<Departamento> Departamentos { get; set; }
+    public DbSet<DepartamentoFavorito> DepartamentosFavoritos { get; set; }
     public DbSet<Usuario> Usuarios { get; set; }
     public DbSet<Procedimento> Procedimentos { get; set; }
     public DbSet<ProcedimentoRascunho> ProcedimentosRascunhos { get; set; }
@@ -24,6 +25,21 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
         modelBuilder.Entity<Departamento>()
             .HasIndex(d => d.Nome)
             .IsUnique();
+
+        modelBuilder.Entity<DepartamentoFavorito>(favorito =>
+        {
+            favorito.HasKey(f => new { f.UsuarioId, f.DepartamentoId });
+
+            favorito.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(f => f.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            favorito.HasOne<Departamento>()
+                .WithMany()
+                .HasForeignKey(f => f.DepartamentoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
         // Usuario <-> Departamento
         modelBuilder.Entity<Usuario>()

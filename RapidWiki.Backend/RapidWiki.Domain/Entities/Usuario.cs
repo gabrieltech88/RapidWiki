@@ -6,7 +6,7 @@ public class Usuario
     public ICollection<Departamento> Departamentos { get; private set; } = [];
 
     public Guid Id { get; private set; }
-    public string Nome { get; private set; }
+    public string Nome { get; private set; } = string.Empty;
     public bool DeveAlterarSenha { get; private set; }
 
     private Usuario() { }

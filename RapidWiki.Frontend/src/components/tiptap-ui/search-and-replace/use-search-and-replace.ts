@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import type { Editor } from "@tiptap/react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import type { FindAndReplaceStorage } from "@tiptap/extension-find-and-replace"
 
 // --- Hooks ---
@@ -185,7 +185,7 @@ export function scrollCurrentResultIntoView(
   const editorDom = editor.view.dom
   if (editorDom.contains(document.activeElement)) return
 
-  let target: HTMLElement | null = null
+  let target: HTMLElement | null
   try {
     const { node } = editor.view.domAtPos(result.from)
     target = node instanceof HTMLElement ? node : node.parentElement
@@ -257,66 +257,24 @@ export function useSearchAndReplace(config?: UseSearchAndReplaceConfig) {
   const editor = resolvedEditor ?? providedEditor ?? contextEditor ?? null
   const canSearch = isFindAndReplaceAvailable(editor)
 
-  // Visibility defaults to true and is refined once the editor reports
-  // activity. The editor resolved above stays `null` until its first
-  // transaction (with `immediatelyRender: false` there may be none on
-  // mount), so deriving visibility directly would hide the trigger on load.
-  const [isVisible, setIsVisible] = useState(true)
+  const isVisible = editor
+    ? shouldShowSearchAndReplace({ editor, hideWhenUnavailable })
+    : true
 
-  useEffect(() => {
-    if (!editor) return
+  // Keep input edits immediate while the extension debounces matching.
+  const storage = getFindAndReplaceStorage(editor)
+  const [searchInput, setSearchTermState] = useState<string>()
+  const [replaceInput, setReplaceTermState] = useState<string>()
+  const searchTerm = searchInput ?? storage?.searchTerm ?? ""
+  const replaceTerm = replaceInput ?? storage?.replaceTerm ?? ""
 
-    const handleUpdate = () => {
-      setIsVisible(shouldShowSearchAndReplace({ editor, hideWhenUnavailable }))
-    }
-
-    handleUpdate()
-
-    editor.on("transaction", handleUpdate)
-
-    return () => {
-      editor.off("transaction", handleUpdate)
-    }
-  }, [editor, hideWhenUnavailable])
-
-  // Immediate input values. Extension storage lags behind the search input by
-  // the extension's debounce, so the inputs keep their own state while the
-  // extension owns matching, navigation and replacement.
-  const [searchTerm, setSearchTermState] = useState("")
-  const [replaceTerm, setReplaceTermState] = useState("")
-
-  // Adopt terms configured on the extension (e.g. an initial `searchTerm`
-  // option) once the editor is available.
-  useEffect(() => {
-    const storage = getFindAndReplaceStorage(editor)
-    if (!storage) return
-
-    if (storage.searchTerm) {
-      setSearchTermState((previous) => previous || storage.searchTerm)
-    }
-    if (storage.replaceTerm) {
-      setReplaceTermState((previous) => previous || storage.replaceTerm)
-    }
-  }, [editor])
-
-  // Subscribe to extension transactions so count, current index and disabled
-  // states update immediately. Synced eagerly on subscribe: the extension may
-  // already hold results from a configured `searchTerm` before any
-  // transaction happens (e.g. on a freshly loaded page).
-  const [editorState, setEditorState] =
-    useState<SearchAndReplaceEditorState>(EMPTY_EDITOR_STATE)
-
-  useEffect(() => {
-    if (!editor || !isFindAndReplaceAvailable(editor)) {
-      setEditorState(EMPTY_EDITOR_STATE)
-      return
-    }
-
-    const sync = () => {
+  const editorState = useEditorState({
+    editor,
+    selector: ({ editor }): SearchAndReplaceEditorState => {
       const storage = getFindAndReplaceStorage(editor)
-      if (!storage) return
+      if (!storage) return EMPTY_EDITOR_STATE
 
-      const next: SearchAndReplaceEditorState = {
+      return {
         total: storage.results.length,
         currentIndex: storage.currentIndex,
         appliedSearchTerm: storage.searchTerm,
@@ -324,27 +282,8 @@ export function useSearchAndReplace(config?: UseSearchAndReplaceConfig) {
         wholeWord: storage.wholeWord,
         useRegex: storage.useRegex,
       }
-
-      setEditorState((previous) =>
-        previous.total === next.total &&
-        previous.currentIndex === next.currentIndex &&
-        previous.appliedSearchTerm === next.appliedSearchTerm &&
-        previous.caseSensitive === next.caseSensitive &&
-        previous.wholeWord === next.wholeWord &&
-        previous.useRegex === next.useRegex
-          ? previous
-          : next
-      )
-    }
-
-    sync()
-
-    editor.on("transaction", sync)
-
-    return () => {
-      editor.off("transaction", sync)
-    }
-  }, [editor])
+    },
+  }) ?? EMPTY_EDITOR_STATE
 
   const {
     total,

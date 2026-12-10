@@ -1,4 +1,5 @@
 import {
+    useCallback,
     useEffect,
     useMemo,
     useState,
@@ -208,41 +209,10 @@ export function Admin() {
     }, []);
 
 
-    useEffect(() => {
-        if (
-            activeTab !==
-            "users"
-        ) {
-            return;
-        }
-
-        const timeout =
-            window.setTimeout(
-                () => {
-                    loadUsers(
-                        page,
-                        search
-                    );
-                },
-                300
-            );
-
-        return () => {
-            window.clearTimeout(
-                timeout
-            );
-        };
-    }, [
-        activeTab,
-        page,
-        search,
-    ]);
-
-
-    async function loadUsers(
-        targetPage = page,
-        targetSearch = search
-    ) {
+    const loadUsers = useCallback(async (
+        targetPage: number,
+        targetSearch: string
+    ) => {
         setLoadingUsers(true);
 
         try {
@@ -279,7 +249,39 @@ export function Admin() {
         } finally {
             setLoadingUsers(false);
         }
-    }
+    }, []);
+
+
+    useEffect(() => {
+        if (
+            activeTab !==
+            "users"
+        ) {
+            return;
+        }
+
+        const timeout =
+            window.setTimeout(
+                () => {
+                    loadUsers(
+                        page,
+                        search
+                    );
+                },
+                300
+            );
+
+        return () => {
+            window.clearTimeout(
+                timeout
+            );
+        };
+    }, [
+        activeTab,
+        loadUsers,
+        page,
+        search,
+    ]);
 
 
     const filteredDepartments =

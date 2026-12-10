@@ -1,33 +1,60 @@
 # RapidWiki
 
-A RapidWiki é a aplicação interna da Rapid Fibra para documentação, conhecimento e procedimentos. A branch `main` é a linha de produção e `dev` é a linha de desenvolvimento.
+A RapidWiki é a wiki interna da Rapid Fibra para reunir conhecimento de trabalho, documentar procedimentos e compartilhar arquivos por departamento.
 
-| Caminho | Conteúdo |
-| --- | --- |
-| `RapidWiki.Backend/` | Solução ASP.NET Core com os projetos API, Application, Domain e Infrastructure, EF Core, MySQL e ASP.NET Core Identity |
-| `RapidWiki.Frontend/` | Aplicação React e TypeScript com Vite e Tiptap, arquivos públicos e testes |
+- Consulte procedimentos publicados, com busca e navegação por departamento.
+- Edite conteúdo com formatação, imagens e tabelas. Salve rascunhos de revisões sem substituir a versão publicada.
+- Envie, liste e baixe arquivos associados a departamentos.
+- Gerencie usuários, perfis de acesso e departamentos no painel administrativo.
 
-## Backend
+## Stack e arquitetura
 
-Use o SDK .NET 10. A partir da raiz do monorepo, use o comando abaixo para compilar a solução.
+| Projeto | Tecnologias principais | Estrutura |
+| --- | --- | --- |
+| [Backend](RapidWiki.Backend/) | C#, .NET 10, ASP.NET Core, MediatR 14, EF Core 9, Pomelo/MySQL e ASP.NET Core Identity | Solução `RapidWiki.sln` com Api, Application, Domain e Infrastructure |
+| [Frontend](RapidWiki.Frontend/) | React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3 | SPA em `src/`, recursos em `public/` e testes em `tests/` |
+| [Documentação](docs/) | Markdown e Mermaid | Guias técnicos, operacionais e de colaboração |
+
+O React consome a API HTTP em `/app/v1`. A API autentica por cookie, delega casos de uso à camada Application e usa a Infrastructure para acessar o MySQL e armazenar imagens e arquivos em disco. Consulte o [diagrama de arquitetura](docs/architecture.md).
+
+## Execução local
+
+Use o SDK .NET 10, Node.js 22.18+ da linha 22 ou Node.js 24 LTS, npm e um banco MySQL de desenvolvimento dedicado. Prepare o `appsettings.Development.json` com base no [modelo versionado](RapidWiki.Backend/RapidWiki.Api/appsettings.Development.Example.json). A API aplica migrations e executa o seed ao iniciar, então confira o banco de destino antes de rodar.
+
+Inicie a API em um terminal na raiz do monorepo.
 
 ```powershell
-dotnet build .\RapidWiki.Backend\RapidWiki.sln
+dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --launch-profile http
 ```
 
-Para executar a API localmente, prepare as configurações locais com base em `RapidWiki.Backend/RapidWiki.Api/appsettings.Development.Example.json`. O arquivo `appsettings.Development.json` é ignorado pelo Git.
-
-## Frontend
-
-Dentro de `RapidWiki.Frontend`, use uma versão do Node.js compatível com o Vite instalado e execute os comandos abaixo.
+Configure `VITE_API_URL=http://localhost:8018/app/v1` em `RapidWiki.Frontend/.env.local` e inicie o Vite em outro terminal.
 
 ```powershell
+cd RapidWiki.Frontend
 npm ci
-npm run dev
+npm run dev -- --port 5173 --strictPort
 ```
 
-Configure `VITE_API_URL` em `RapidWiki.Frontend/.env.local` com a URL da API do ambiente local. Em produção, mantenha `VITE_API_URL=/app/v1` e execute `npm run build` no diretório do frontend.
+Abra `http://localhost:5173`. Veja [Configuração do ambiente](docs/development.md) para os campos obrigatórios e a explicação sobre a porta da API.
 
-## Artefatos e instruções
+## Documentação técnica
 
-Os artefatos versionados ficam em `RapidWiki.Backend/RapidWiki.Api/publish/` e `RapidWiki.Frontend/dist/`. As instruções de trabalho e geração dos artefatos estão no `AGENTS.md` da raiz e nos arquivos `AGENTS.md` de cada projeto.
+| Área | Guias |
+| --- | --- |
+| Estrutura e implementação | [Arquitetura](docs/architecture.md) · [Backend](docs/backend.md) · [Frontend](docs/frontend.md) |
+| Contratos e dados | [API](docs/api.md) · [Autenticação](docs/authentication.md) · [Banco de dados](docs/database.md) |
+| Trabalho no monorepo | [Desenvolvimento](docs/development.md) · [Publicação](docs/deployment.md) · [Contribuição](docs/contributing.md) |
+
+## Contribuição
+
+Siga o [fluxo oficial de desenvolvimento](docs/contributing.md) para criar uma worktree por tarefa a partir da `dev` atualizada e submeter as mudanças à revisão por Pull Request.
+
+## Desenvolvimento assistido por IA
+
+Abra o agente na raiz da worktree da tarefa e descreva o objetivo, os limites e o que deve ser validado.
+
+- **OpenAI Codex** — Use o [AGENTS.md da raiz](AGENTS.md) e as instruções do [backend](RapidWiki.Backend/AGENTS.md) ou [frontend](RapidWiki.Frontend/AGENTS.md).
+- **Claude Code** — O [CLAUDE.md](CLAUDE.md) importa o guia da raiz e indica quando consultar as instruções específicas.
+- **Outros agentes** — Se a ferramenta não carregar `AGENTS.md` automaticamente, indique o arquivo da raiz e o do projeto envolvido no pedido.
+
+O desenvolvedor revisa as mudanças, os contratos afetados, a segurança e os resultados das verificações antes de integrar o trabalho.

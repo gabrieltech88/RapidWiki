@@ -52,181 +52,110 @@
       0 0 10px rgba(59, 130, 246, 0.18);
   }
 
-  /* =========================================================
-     RESIZE - CONTAINER
-     ========================================================= */
-
-  [data-resize-container] {
-    display: block;
+  .wiki-image {
     width: fit-content;
     max-width: 100%;
-    margin-top: 2rem;
-    margin-bottom: 2rem;
-    vertical-align: top;
+    margin: 2rem 0;
+    --image-selection-color: var(--tt-brand-color-500, #3b82f6);
+
+    &[data-align="center"] { margin-inline: auto; }
+    &[data-align="right"] { margin-inline-start: auto; }
   }
 
-  /*
-   * O alinhamento precisa mover o container inteiro do
-   * ResizableNodeView, não apenas o <img>.
-   */
-  [data-resize-container]:has(img[data-align="left"]) {
-    margin-left: 0;
-    margin-right: auto;
-  }
-
-  [data-resize-container]:has(img[data-align="center"]) {
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  [data-resize-container]:has(img[data-align="right"]) {
-    margin-left: auto;
-    margin-right: 0;
-  }
-
-  /* =========================================================
-     RESIZE - WRAPPER
-     ========================================================= */
-
-  [data-resize-wrapper] {
+  .wiki-image-frame {
     position: relative;
-    display: inline-block;
+    width: fit-content;
     max-width: 100%;
-    line-height: 0;
-    vertical-align: top;
-  }
-
-  [data-resize-wrapper] img {
-    display: block;
-    max-width: 100%;
-    margin: 0;
-    outline: none;
     border-radius: var(--tt-radius-xs, 0.25rem);
+    outline: 1px solid transparent;
+
+    img {
+      height: auto;
+      margin: 0;
+      border-radius: inherit;
+    }
   }
 
-  /* =========================================================
-     IMAGEM SELECIONADA COM RESIZE
-     ========================================================= */
+  .wiki-image.ProseMirror-selectednode {
+    background: transparent;
 
-  [data-resize-container].ProseMirror-selectednode
-    [data-resize-wrapper] {
-    outline: 2px solid #3b82f6;
-    outline-offset: 3px;
-    border-radius: var(--tt-radius-xs, 0.25rem);
-
-    box-shadow:
-      0 0 0 1px rgba(59, 130, 246, 0.25),
-      0 0 10px rgba(59, 130, 246, 0.18);
+    .wiki-image-frame { outline-color: var(--image-selection-color); }
+    .wiki-image-handle { visibility: visible; }
   }
 
-  /*
-   * Fallback caso a classe de seleção fique em outro
-   * elemento que contenha a imagem.
-   */
-  .ProseMirror-selectednode:has(img) {
-    outline: 2px solid #3b82f6;
-    outline-offset: 3px;
-    border-radius: var(--tt-radius-xs, 0.25rem);
-
-    box-shadow:
-      0 0 0 1px rgba(59, 130, 246, 0.25),
-      0 0 10px rgba(59, 130, 246, 0.18);
-  }
-
-  .ProseMirror-selectednode:has(img) img {
-    outline: none;
-  }
-
-  /* =========================================================
-     ALÇAS DE REDIMENSIONAMENTO
-     ========================================================= */
-
-  [data-resize-handle] {
+  .wiki-image-handle {
     position: absolute;
-
-    width: 12px;
-    height: 12px;
-
-    border: 2px solid #3b82f6;
-    border-radius: 50%;
-
-    background-color: #3b82f6;
-
-    box-sizing: border-box;
-    z-index: 20;
-
-    pointer-events: auto;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    visibility: hidden;
     touch-action: none;
+    z-index: 1;
 
-    opacity: 0;
+    &::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      border: 1px solid var(--image-selection-color);
+      background: var(--color-background-primary);
+    }
 
-    transition:
-      transform 120ms ease,
-      opacity 120ms ease,
-      box-shadow 120ms ease;
+    &[data-corner="left"], &[data-corner="right"] {
+      top: 50%;
+      cursor: ew-resize;
+    }
+    &[data-corner="left"] { left: 0; translate: -50% -50%; }
+    &[data-corner="right"] { right: 0; translate: 50% -50%; }
+    &[data-corner="top"], &[data-corner="bottom"] {
+      left: 50%;
+      cursor: ns-resize;
+    }
+    &[data-corner="top"] { top: 0; translate: -50% -50%; }
+    &[data-corner="bottom"] { bottom: 0; translate: -50% 50%; }
+
+    &[data-corner="top-left"] {
+      inset: 0 auto auto 0;
+      translate: -50% -50%;
+      cursor: nwse-resize;
+    }
+    &[data-corner="top-right"] {
+      inset: 0 0 auto auto;
+      translate: 50% -50%;
+      cursor: nesw-resize;
+    }
+    &[data-corner="bottom-left"] {
+      inset: auto auto 0 0;
+      translate: -50% 50%;
+      cursor: nesw-resize;
+    }
+    &[data-corner="bottom-right"] {
+      inset: auto 0 0 auto;
+      translate: 50% 50%;
+      cursor: nwse-resize;
+    }
   }
 
-  [data-resize-container].ProseMirror-selectednode
-    [data-resize-handle],
-  .ProseMirror-selectednode:has(img)
-    [data-resize-handle] {
-    opacity: 1;
+  .wiki-image-size {
+    position: absolute;
+    inset: auto auto 0.5rem 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+    pointer-events: none;
+    background: var(--color-background-secondary);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: 4px;
+    padding: 0.125rem 0.375rem;
+    font: 0.75rem/1.4 system-ui, sans-serif;
   }
 
-  [data-resize-handle="top-left"] {
-    top: -6px;
-    left: -6px;
-    cursor: nwse-resize;
-  }
-
-  [data-resize-handle="top-right"] {
-    top: -6px;
-    right: -6px;
-    cursor: nesw-resize;
-  }
-
-  [data-resize-handle="bottom-left"] {
-    bottom: -6px;
-    left: -6px;
-    cursor: nesw-resize;
-  }
-
-  [data-resize-handle="bottom-right"] {
-    right: -6px;
-    bottom: -6px;
-    cursor: nwse-resize;
-  }
-
-  [data-resize-handle]:hover {
-    transform: scale(1.2);
-
-    box-shadow:
-      0 0 0 3px rgba(59, 130, 246, 0.2),
-      0 0 8px rgba(59, 130, 246, 0.35);
-  }
-
-  /* =========================================================
-     ESTADO DE REDIMENSIONAMENTO
-     ========================================================= */
-
-  [data-resize-state="true"] {
-    user-select: none;
-  }
-
-  [data-resize-state="true"]
-    [data-resize-wrapper] {
-    outline: 2px solid #3b82f6;
-    outline-offset: 3px;
-    border-radius: var(--tt-radius-xs, 0.25rem);
-
-    box-shadow:
-      0 0 0 1px rgba(59, 130, 246, 0.25),
-      0 0 12px rgba(59, 130, 246, 0.22);
-  }
-
-  [data-resize-state="true"]
-    [data-resize-handle] {
-    opacity: 1;
+  @media (pointer: coarse) {
+    .wiki-image-handle {
+      width: 36px;
+      height: 36px;
+    }
   }
 
   /* =========================================================

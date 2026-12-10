@@ -18,14 +18,27 @@ function mapDepartments(departments: ApiDepartment[]): Department[] {
 }
 
 
-export async function getDepartments(): Promise<Department[]> {
+export async function getDepartments(signal?: AbortSignal): Promise<Department[]> {
     const response = await api.get<ApiDepartment[]>(
-        "/departamento/get_all_departamentos"
+        "/departamento/get_all_departamentos",
+        { signal },
     );
 
     return mapDepartments(response.data);
 }
 
+export async function getFavoriteDepartments(signal?: AbortSignal): Promise<Department[]> {
+    const response = await api.get<ApiDepartment[]>("/departamento/favoritos", { signal });
+    return mapDepartments(response.data);
+}
+
+export async function addFavoriteDepartment(id: string): Promise<void> {
+    await api.put(`/departamento/${id}/favorito`);
+}
+
+export async function removeFavoriteDepartment(id: string): Promise<void> {
+    await api.delete(`/departamento/${id}/favorito`);
+}
 
 export async function getDepartmentsForProcedure(): Promise<Department[]> {
     const response = await api.get<ApiDepartment[]>(

@@ -3185,36 +3185,7 @@ export function SimpleEditor({
 
 
 
-          resize: {
-
-            enabled: true,
-
-
-
-            directions: [
-
-              "top-left",
-
-              "top-right",
-
-              "bottom-left",
-
-              "bottom-right",
-
-            ],
-
-
-
-            minWidth: 100,
-
-            minHeight: 100,
-
-
-
-            alwaysPreserveAspectRatio: true,
-
-          },
-
+          resize: { enabled: true },
         }),
 
 
