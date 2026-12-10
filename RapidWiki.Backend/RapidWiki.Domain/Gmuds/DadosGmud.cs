@@ -8,9 +8,12 @@ namespace RapidWiki.Domain.Gmuds;
 public sealed record DadosGmud(
     string Titulo,
     TipoGmud Tipo,
+    PrioridadeGmud Prioridade,
     string OQueSeraFeito,
     string Justificativa,
-    string EquipamentosAfetados,
+    string? RiscoNaoImplementacao,
+    IReadOnlyList<string> ProtocolosIxc,
+    IReadOnlyList<string> AmbientesAfetados,
     bool HaveraIndisponibilidade,
     int? DuracaoIndisponibilidadeMinutos,
     bool ImpactaClientes,
@@ -35,8 +38,7 @@ public sealed record DadosGmud(
 public sealed record DadosSetorImpactado(
     Guid DepartamentoId,
     TipoImpacto TipoImpacto,
-    string? Descricao,
-    Guid? ValidadorId);
+    string? Descricao);
 
 public sealed record DadosPasso(
     string? Descricao,

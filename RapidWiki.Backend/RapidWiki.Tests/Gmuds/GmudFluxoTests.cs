@@ -26,18 +26,53 @@ public class GmudFluxoTests
     }
 
     [Fact]
+    public void Novos_campos_sao_normalizados()
+    {
+        var gmud = Nova(DadosValidos() with
+        {
+            ProtocolosIxc = [" 123 ", "", "123", "456"],
+            AmbientesAfetados = ["SISTEMA - WIKI", "INFRAESTRUTURA - POP", "SISTEMA - WIKI"],
+            Prioridade = PrioridadeGmud.Critica
+        });
+
+        Assert.Equal(["123", "456"], gmud.ProtocolosIxc);
+        Assert.Equal(["INFRAESTRUTURA - POP", "SISTEMA - WIKI"], gmud.AmbientesAfetados);
+        Assert.Equal(PrioridadeGmud.Critica, gmud.Prioridade);
+    }
+
+    [Fact]
+    public void Ambiente_fora_da_lista_e_recusado() =>
+        Assert.Throws<GmudOperacaoInvalidaException>(() =>
+            Nova(DadosValidos() with { AmbientesAfetados = ["SISTEMA - INEXISTENTE"] }));
+
+    [Fact]
     public void Fluxo_normal_completo_ate_concluida()
     {
-        var gmud = ProntaParaConcluir();
-
-        gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
+        var gmud = Concluida();
 
         Assert.Equal(StatusGmud.Concluida, gmud.Status);
         Assert.Equal(Codigo, gmud.Codigo);
-        Assert.Equal(Aprovador, gmud.AprovadorId);
+        Assert.NotNull(gmud.ConcluidaEm);
+        Assert.Null(gmud.AprovadorId);
         Assert.Equal(
-            [AcaoGmud.Criada, AcaoGmud.Enviada, AcaoGmud.ValidacaoRegistrada, AcaoGmud.Aprovada, AcaoGmud.ExecucaoIniciada, AcaoGmud.Concluida],
+            [
+                AcaoGmud.Criada, AcaoGmud.Enviada, AcaoGmud.ValidacaoRegistrada, AcaoGmud.Aprovada,
+                AcaoGmud.ExecucaoIniciada, AcaoGmud.ExecucaoEncerrada, AcaoGmud.AvaliacaoRegistrada, AcaoGmud.Concluida
+            ],
             gmud.Historico.Select(h => h.Acao));
+    }
+
+    [Fact]
+    public void Historico_registra_o_papel_de_cada_acao()
+    {
+        var gmud = Concluida();
+
+        Assert.Equal(
+            [
+                PapelGmud.Solicitante, PapelGmud.Solicitante, PapelGmud.Validador, PapelGmud.Validador,
+                PapelGmud.ResponsavelTecnico, PapelGmud.ResponsavelTecnico, PapelGmud.Validador, PapelGmud.Validador
+            ],
+            gmud.Historico.Select(h => h.Papel));
     }
 
     [Fact]
@@ -54,74 +89,132 @@ public class GmudFluxoTests
 
     [Fact]
     public void Somente_o_solicitante_envia() =>
-        Assert.Throws<UnauthorizedAccessException>(() => Nova().Enviar(Aprovador, Codigo));
+        Assert.Throws<UnauthorizedAccessException>(() => Nova().Enviar(ValidadorA, Codigo));
 
     [Fact]
-    public void Solicitante_nao_aprova_a_propria_gmud()
+    public void Envio_leva_para_validacao_dos_setores() =>
+        Assert.Equal(StatusGmud.EmValidacao, Enviada().Status);
+
+    [Fact]
+    public void Aprovada_somente_quando_todos_os_setores_estao_de_acordo()
     {
-        var gmud = Enviada();
+        var gmud = Enviada(DadosDoisSetores());
+        var setorA = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoA);
+        var setorB = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoB);
 
-        var erro = RegraFalha(() => gmud.Aprovar(Solicitante, null));
+        gmud.RegistrarValidacao(AtorValidadorA, setorA.Id, StatusValidacao.DeAcordo, null);
+        Assert.Equal(StatusGmud.EmValidacao, gmud.Status);
+        Assert.Equal(ValidadorA, setorA.ValidadorId);
 
-        Assert.Equal(SituacaoRegra.Erro, Regra(erro.Regras, "A01").Situacao);
-        Assert.Equal(StatusGmud.AguardandoAprovacao, gmud.Status);
+        gmud.RegistrarValidacao(AtorValidadorB, setorB.Id, StatusValidacao.DeAcordo, "Sem objeção.");
+        Assert.Equal(StatusGmud.Aprovada, gmud.Status);
+        Assert.Equal(AcaoGmud.Aprovada, gmud.Historico.Last().Acao);
     }
 
     [Fact]
-    public void Devolver_exige_parecer_e_volta_para_rascunho_mantendo_o_codigo()
+    public void Editor_de_outro_setor_nao_valida()
+    {
+        var gmud = Enviada();
+        var setor = gmud.Setores.Single();
+
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            gmud.RegistrarValidacao(AtorValidadorB, setor.Id, StatusValidacao.DeAcordo, null));
+    }
+
+    [Fact]
+    public void Usuario_sem_perfil_editor_do_setor_nao_valida()
     {
         var gmud = Enviada();
 
-        var erro = RegraFalha(() => gmud.Devolver(Aprovador, ""));
-        Assert.Equal(SituacaoRegra.Erro, Regra(erro.Regras, "A02").Situacao);
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            gmud.RegistrarValidacao(AtorComum, gmud.Setores.Single().Id, StatusValidacao.DeAcordo, null));
+    }
 
-        gmud.Devolver(Aprovador, "Inclua o backup da configuração.");
+    [Fact]
+    public void Solicitante_e_responsavel_tecnico_nao_validam_mesmo_vinculados_ao_setor()
+    {
+        var gmud = Enviada();
+        var setorId = gmud.Setores.Single().Id;
+        var tecnicoEditor = Ator(ResponsavelTecnico, gestor: true, gerente: false, DepartamentoA);
+
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            gmud.RegistrarValidacao(AtorSolicitante, setorId, StatusValidacao.DeAcordo, null));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            gmud.RegistrarValidacao(tecnicoEditor, setorId, StatusValidacao.DeAcordo, null));
+    }
+
+    [Fact]
+    public void Responsavel_tecnico_valida_outra_gmud()
+    {
+        var gmud = Enviada(DadosValidos() with { ResponsavelTecnicoId = ValidadorB });
+        var tecnicoComoValidador = Ator(ResponsavelTecnico, gestor: true, gerente: false, DepartamentoA);
+
+        gmud.RegistrarValidacao(tecnicoComoValidador, gmud.Setores.Single().Id, StatusValidacao.DeAcordo, null);
+
+        Assert.Equal(StatusGmud.Aprovada, gmud.Status);
+    }
+
+    [Fact]
+    public void Nao_de_acordo_exige_motivo_e_devolve_para_rascunho_zerando_as_validacoes()
+    {
+        var gmud = Enviada(DadosDoisSetores());
+        var setorA = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoA);
+        var setorB = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoB);
+        gmud.RegistrarValidacao(AtorValidadorA, setorA.Id, StatusValidacao.DeAcordo, null);
+
+        Assert.Throws<GmudOperacaoInvalidaException>(() =>
+            gmud.RegistrarValidacao(AtorValidadorB, setorB.Id, StatusValidacao.NaoDeAcordo, ""));
+
+        gmud.RegistrarValidacao(AtorValidadorB, setorB.Id, StatusValidacao.NaoDeAcordo, "Janela coincide com o plantão.");
 
         Assert.Equal(StatusGmud.Rascunho, gmud.Status);
         Assert.Equal(Codigo, gmud.Codigo);
+        Assert.All(gmud.Setores, s => Assert.Equal(StatusValidacao.Pendente, s.StatusValidacao));
+        var historico = gmud.Historico.TakeLast(2).ToList();
+        Assert.Equal(AcaoGmud.ValidacaoRegistrada, historico[0].Acao);
+        Assert.Contains("plantão", historico[0].Comentario);
+        Assert.Equal(AcaoGmud.Devolvida, historico[1].Acao);
+        Assert.Equal(PapelGmud.Validador, historico[1].Papel);
 
         gmud.Enviar(Solicitante, "GMUD-2026-0099");
         Assert.Equal(Codigo, gmud.Codigo);
     }
 
     [Fact]
-    public void Reprovar_exige_parecer_e_encerra_o_fluxo()
+    public void Validacao_so_e_aceita_em_validacao()
     {
-        var gmud = Enviada();
+        var rascunho = Nova();
+        Assert.Throws<GmudOperacaoInvalidaException>(() =>
+            rascunho.RegistrarValidacao(AtorValidadorA, rascunho.Setores.Single().Id, StatusValidacao.DeAcordo, null));
 
-        gmud.Reprovar(Aprovador, "Janela coincide com o fechamento do mês.");
-
-        Assert.Equal(StatusGmud.Reprovada, gmud.Status);
-        Assert.Throws<GmudOperacaoInvalidaException>(() => gmud.Aprovar(OutroAprovador, null));
+        var aprovada = Aprovada();
+        Assert.Throws<GmudOperacaoInvalidaException>(() =>
+            aprovada.RegistrarValidacao(AtorValidadorA, aprovada.Setores.Single().Id, StatusValidacao.DeAcordo, null));
     }
 
     [Fact]
-    public void Editar_gmud_aprovada_volta_para_aprovacao_e_limpa_o_aprovador()
+    public void Editar_gmud_aprovada_volta_para_validacao_e_zera_as_validacoes()
     {
         var gmud = Aprovada();
 
         gmud.Atualizar(Solicitante, DadosValidos() with { Titulo = "Troca do roteador do site Centro (nova data)" });
 
-        Assert.Equal(StatusGmud.AguardandoAprovacao, gmud.Status);
-        Assert.Null(gmud.AprovadorId);
+        Assert.Equal(StatusGmud.EmValidacao, gmud.Status);
+        Assert.All(gmud.Setores, s => Assert.Equal(StatusValidacao.Pendente, s.StatusValidacao));
         Assert.Equal(AcaoGmud.AlteradaAposAprovacao, gmud.Historico.Last().Acao);
     }
 
     [Fact]
-    public void Editar_gmud_aprovada_com_dados_invalidos_e_recusado()
-    {
-        var gmud = Aprovada();
-
-        RegraFalha(() => gmud.Atualizar(Solicitante, DadosValidos() with { Setores = [] }));
-    }
+    public void Editar_gmud_aprovada_com_dados_invalidos_e_recusado() =>
+        RegraFalha(() => Aprovada().Atualizar(Solicitante, DadosValidos() with { Setores = [] }));
 
     [Fact]
-    public void Gmud_aguardando_aprovacao_nao_pode_ser_editada() =>
+    public void Gmud_em_validacao_nao_pode_ser_editada() =>
         Assert.Throws<GmudOperacaoInvalidaException>(() => Enviada().Atualizar(Solicitante, DadosValidos()));
 
     [Fact]
     public void Somente_o_solicitante_edita() =>
-        Assert.Throws<UnauthorizedAccessException>(() => Nova().Atualizar(Aprovador, DadosValidos()));
+        Assert.Throws<UnauthorizedAccessException>(() => Nova().Atualizar(ValidadorA, DadosValidos()));
 
     [Fact]
     public void Cancelar_exige_motivo()
@@ -136,125 +229,94 @@ public class GmudFluxoTests
     }
 
     [Fact]
-    public void Quem_nao_e_responsavel_tecnico_nem_validador_nao_inicia_a_execucao() =>
-        Assert.Throws<UnauthorizedAccessException>(() => Aprovada().IniciarExecucao(Solicitante, Codigo));
-
-    [Fact]
-    public void Validador_da_gmud_pode_iniciar_a_execucao()
+    public void Quem_nao_e_responsavel_tecnico_nem_responde_por_setor_nao_inicia_a_execucao()
     {
         var gmud = Aprovada();
 
-        gmud.IniciarExecucao(ValidadorA, Codigo);
-
-        Assert.Equal(StatusGmud.EmExecucao, gmud.Status);
-        Assert.Equal(ValidadorA, gmud.Historico.Last().UsuarioId);
-        Assert.Equal(PapelGmud.Validador, gmud.Historico.Last().Papel);
+        Assert.Throws<UnauthorizedAccessException>(() => gmud.IniciarExecucao(AtorValidadorB, Codigo));
+        Assert.Throws<UnauthorizedAccessException>(() => gmud.IniciarExecucao(AtorComum, Codigo));
     }
 
     [Fact]
-    public void Validador_registra_passos_e_conclui_com_o_papel_no_historico()
+    public void Validador_do_setor_pode_iniciar_registrar_passos_e_encerrar()
     {
-        var gmud = EmExecucao();
+        var gmud = Aprovada();
+
+        gmud.IniciarExecucao(AtorValidadorA, Codigo);
+        Assert.Equal(PapelGmud.Validador, gmud.Historico.Last().Papel);
 
         foreach (var passo in gmud.PassosExecucao)
         {
-            gmud.RegistrarStatusPasso(ValidadorA, passo.Id, StatusPassoGmud.Feito);
+            gmud.RegistrarStatusPasso(AtorValidadorA, passo.Id, StatusPassoGmud.Feito);
         }
 
-        gmud.Concluir(ValidadorA, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
+        gmud.EncerrarExecucao(AtorValidadorA, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
 
         Assert.All(gmud.PassosExecucao, p => Assert.Equal(ValidadorA, p.ExecutadoPorId));
-        var conclusao = gmud.Historico.Last();
-        Assert.Equal(AcaoGmud.Concluida, conclusao.Acao);
-        Assert.Equal(ValidadorA, conclusao.UsuarioId);
-        Assert.Equal(PapelGmud.Validador, conclusao.Papel);
-    }
-
-    [Fact]
-    public void Historico_registra_o_papel_de_cada_acao()
-    {
-        var gmud = ProntaParaConcluir();
-        gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
-
-        Assert.Equal(
-            [PapelGmud.Solicitante, PapelGmud.Solicitante, PapelGmud.Validador, PapelGmud.Aprovador, PapelGmud.ResponsavelTecnico, PapelGmud.ResponsavelTecnico],
-            gmud.Historico.Select(h => h.Papel));
+        var encerramento = gmud.Historico.Last();
+        Assert.Equal(AcaoGmud.ExecucaoEncerrada, encerramento.Acao);
+        Assert.Equal(ValidadorA, encerramento.UsuarioId);
+        Assert.Equal(PapelGmud.Validador, encerramento.Papel);
+        Assert.Equal(StatusGmud.ValidacaoExecucao, gmud.Status);
     }
 
     [Fact]
     public void Solicitante_que_nao_executa_nao_registra_passos()
     {
         var gmud = EmExecucao();
+        var solicitanteDeOutroSetor = Ator(Solicitante, gestor: true, gerente: false, DepartamentoB);
 
         Assert.Throws<UnauthorizedAccessException>(() =>
-            gmud.RegistrarStatusPasso(Solicitante, gmud.PassosExecucao.First().Id, StatusPassoGmud.Feito));
+            gmud.RegistrarStatusPasso(solicitanteDeOutroSetor, gmud.PassosExecucao.First().Id, StatusPassoGmud.Feito));
     }
 
     [Fact]
-    public void Gmud_normal_nao_inicia_sem_aprovacao() =>
-        Assert.Throws<GmudOperacaoInvalidaException>(() => Enviada().IniciarExecucao(ResponsavelTecnico, Codigo));
+    public void Gmud_normal_nao_inicia_sem_validacao() =>
+        Assert.Throws<GmudOperacaoInvalidaException>(() => Enviada().IniciarExecucao(AtorTecnico, Codigo));
 
     [Fact]
-    public void Somente_o_validador_do_setor_registra_a_validacao()
+    public void Encerrar_execucao_leva_para_validacao_da_execucao_e_nao_conclui()
     {
-        var gmud = Enviada();
-        var setor = gmud.Setores.Single();
+        var gmud = EmValidacaoExecucao();
 
+        Assert.Equal(StatusGmud.ValidacaoExecucao, gmud.Status);
+        Assert.Null(gmud.ConcluidaEm);
+        Assert.False(gmud.AceitaOcorrencias(DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Conclui_quando_o_ultimo_setor_comenta_a_execucao()
+    {
+        var gmud = EmValidacaoExecucao(DadosDoisSetores());
+        var setorA = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoA);
+        var setorB = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoB);
+
+        gmud.RegistrarAvaliacao(AtorValidadorA, setorA.Id, StatusAvaliacao.ComRessalvas, "Atendimento ficou lento por 10 minutos.");
+        Assert.Equal(StatusGmud.ValidacaoExecucao, gmud.Status);
+        Assert.Equal(ValidadorA, setorA.AvaliadorId);
+
+        gmud.RegistrarAvaliacao(AtorValidadorB, setorB.Id, StatusAvaliacao.SemRessalvas, "Sem impacto percebido.");
+        Assert.Equal(StatusGmud.Concluida, gmud.Status);
+        Assert.NotNull(gmud.ConcluidaEm);
+        Assert.Equal(AcaoGmud.Concluida, gmud.Historico.Last().Acao);
+    }
+
+    [Fact]
+    public void Avaliacao_exige_comentario_setor_proprio_e_status_correto()
+    {
+        var gmud = EmValidacaoExecucao();
+        var setorId = gmud.Setores.Single().Id;
+
+        Assert.Throws<GmudOperacaoInvalidaException>(() =>
+            gmud.RegistrarAvaliacao(AtorValidadorA, setorId, StatusAvaliacao.SemRessalvas, " "));
         Assert.Throws<UnauthorizedAccessException>(() =>
-            gmud.RegistrarValidacao(ValidadorB, setor.Id, StatusValidacao.DeAcordo, null));
-    }
+            gmud.RegistrarAvaliacao(AtorValidadorB, setorId, StatusAvaliacao.SemRessalvas, "Ok"));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            gmud.RegistrarAvaliacao(AtorTecnico, setorId, StatusAvaliacao.SemRessalvas, "Ok"));
 
-    [Fact]
-    public void Nao_de_acordo_exige_motivo_e_fica_no_historico()
-    {
-        var gmud = Enviada();
-        var setor = gmud.Setores.Single();
-
+        var emExecucao = EmExecucao();
         Assert.Throws<GmudOperacaoInvalidaException>(() =>
-            gmud.RegistrarValidacao(ValidadorA, setor.Id, StatusValidacao.NaoDeAcordo, ""));
-
-        gmud.RegistrarValidacao(ValidadorA, setor.Id, StatusValidacao.NaoDeAcordo, "Janela coincide com o plantão.");
-
-        Assert.Equal(StatusValidacao.NaoDeAcordo, setor.StatusValidacao);
-        Assert.NotNull(setor.ValidadoEm);
-        var registro = gmud.Historico.Last();
-        Assert.Equal(AcaoGmud.ValidacaoRegistrada, registro.Acao);
-        Assert.Equal(PapelGmud.Validador, registro.Papel);
-        Assert.Contains("plantão", registro.Comentario);
-    }
-
-    [Fact]
-    public void Validacao_so_e_aceita_enquanto_aguarda_aprovacao()
-    {
-        var rascunho = Nova();
-        Assert.Throws<GmudOperacaoInvalidaException>(() =>
-            rascunho.RegistrarValidacao(ValidadorA, rascunho.Setores.Single().Id, StatusValidacao.DeAcordo, null));
-
-        var aprovada = Aprovada();
-        Assert.Throws<GmudOperacaoInvalidaException>(() =>
-            aprovada.RegistrarValidacao(ValidadorA, aprovada.Setores.Single().Id, StatusValidacao.DeAcordo, null));
-    }
-
-    [Fact]
-    public void Devolver_zera_as_validacoes()
-    {
-        var gmud = Enviada();
-        TodosDeAcordo(gmud);
-
-        gmud.Devolver(Aprovador, "Ajustar a janela.");
-
-        Assert.All(gmud.Setores, s => Assert.Equal(StatusValidacao.Pendente, s.StatusValidacao));
-    }
-
-    [Fact]
-    public void Editar_aprovada_exige_nova_concordancia_dos_validadores()
-    {
-        var gmud = Aprovada();
-
-        gmud.Atualizar(Solicitante, DadosValidos() with { Titulo = "Troca do roteador (nova data)" });
-
-        Assert.All(gmud.Setores, s => Assert.Equal(StatusValidacao.Pendente, s.StatusValidacao));
-        RegraFalha(() => gmud.Aprovar(Aprovador, null));
+            emExecucao.RegistrarAvaliacao(AtorValidadorA, emExecucao.Setores.Single().Id, StatusAvaliacao.SemRessalvas, "Ok"));
     }
 
     [Fact]
@@ -285,7 +347,7 @@ public class GmudFluxoTests
     public void Ocorrencia_exige_gmud_concluida_e_descricao()
     {
         Assert.Throws<GmudOperacaoInvalidaException>(() =>
-            EmExecucao().RegistrarOcorrencia(Solicitante, TipoOcorrencia.Outro, "Algo", null, DateTime.UtcNow));
+            EmValidacaoExecucao().RegistrarOcorrencia(Solicitante, TipoOcorrencia.Outro, "Algo", null, DateTime.UtcNow));
         Assert.Throws<GmudOperacaoInvalidaException>(() =>
             Concluida().RegistrarOcorrencia(Solicitante, TipoOcorrencia.Outro, " ", null, DateTime.UtcNow));
     }
@@ -305,31 +367,75 @@ public class GmudFluxoTests
     [Fact]
     public void Emergencial_vai_direto_para_execucao_com_aprovacao_pendente()
     {
-        var gmud = Nova(DadosValidos() with { Tipo = TipoGmud.Emergencial });
+        var gmud = Nova(DadosEmergencial());
 
         Assert.Throws<GmudOperacaoInvalidaException>(() => gmud.Enviar(Solicitante, Codigo));
 
-        gmud.IniciarExecucao(ResponsavelTecnico, Codigo);
+        gmud.IniciarExecucao(AtorTecnico, Codigo);
 
         Assert.Equal(StatusGmud.EmExecucao, gmud.Status);
         Assert.Equal(Codigo, gmud.Codigo);
         Assert.True(gmud.AprovacaoPendente);
+    }
 
-        RegraFalha(() => gmud.Aprovar(Aprovador, "Ciente da emergência."));
+    [Fact]
+    public void Somente_gerente_aprova_a_emergencial()
+    {
+        var gmud = EmergencialEmExecucao();
 
-        TodosDeAcordo(gmud);
-        gmud.Aprovar(Aprovador, "Ciente da emergência.");
+        Assert.Throws<UnauthorizedAccessException>(() => gmud.AprovarEmergencial(AtorValidadorA, null));
+
+        var solicitanteGerente = Ator(Solicitante, gestor: true, gerente: true);
+        var erro = RegraFalha(() => gmud.AprovarEmergencial(solicitanteGerente, null));
+        Assert.Equal(SituacaoRegra.Erro, Regra(erro.Regras, "A01").Situacao);
+
+        gmud.AprovarEmergencial(AtorGerente, "Ciente da emergência.");
 
         Assert.False(gmud.AprovacaoPendente);
+        Assert.Equal(Gerente, gmud.AprovadorId);
+        Assert.Equal(PapelGmud.Gerente, gmud.Historico.Last().Papel);
         Assert.Equal(StatusGmud.EmExecucao, gmud.Status);
+        Assert.Throws<GmudOperacaoInvalidaException>(() => gmud.AprovarEmergencial(AtorGerente, null));
+    }
+
+    [Fact]
+    public void Gmud_normal_nao_tem_aprovacao_de_gerente() =>
+        Assert.Throws<GmudOperacaoInvalidaException>(() => EmExecucao().AprovarEmergencial(AtorGerente, null));
+
+    [Fact]
+    public void Emergencial_so_conclui_com_avaliacoes_e_aprovacao_do_gerente()
+    {
+        var gmud = Preparar(EmergencialEmExecucao());
+        Encerrar(gmud);
+        TodosAvaliam(gmud);
+
+        Assert.Equal(StatusGmud.ValidacaoExecucao, gmud.Status);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.C02AprovacaoEmergencial(gmud).Situacao);
+
+        gmud.AprovarEmergencial(AtorGerente, null);
+
+        Assert.Equal(StatusGmud.Concluida, gmud.Status);
+        Assert.Equal(PapelGmud.Gerente, gmud.Historico.Last().Papel);
+    }
+
+    [Fact]
+    public void Emergencial_aprovada_durante_a_execucao_conclui_com_o_ultimo_comentario()
+    {
+        var gmud = Preparar(EmergencialEmExecucao());
+        gmud.AprovarEmergencial(AtorGerente, null);
+        Encerrar(gmud);
+
+        TodosAvaliam(gmud);
+
+        Assert.Equal(StatusGmud.Concluida, gmud.Status);
     }
 
     [Fact]
     public void Emergencial_tambem_passa_pelas_regras_de_envio()
     {
-        var gmud = Nova(DadosValidos() with { Tipo = TipoGmud.Emergencial, ResponsavelTecnicoId = ResponsavelTecnico, Setores = [] });
+        var gmud = Nova(DadosEmergencial() with { Setores = [] });
 
-        RegraFalha(() => gmud.IniciarExecucao(ResponsavelTecnico, Codigo));
+        RegraFalha(() => gmud.IniciarExecucao(AtorTecnico, Codigo));
 
         Assert.Equal(StatusGmud.Rascunho, gmud.Status);
     }
@@ -340,15 +446,16 @@ public class GmudFluxoTests
         var gmud = Nova();
 
         Assert.True(gmud.PodeSerExcluidaPor(Solicitante));
-        Assert.False(gmud.PodeSerExcluidaPor(Aprovador));
+        Assert.False(gmud.PodeSerExcluidaPor(ValidadorA));
     }
 
     [Fact]
     public void Rascunho_devolvido_com_codigo_nao_pode_ser_excluido()
     {
         var gmud = Enviada();
-        gmud.Devolver(Aprovador, "Ajustar a janela.");
+        gmud.RegistrarValidacao(AtorValidadorA, gmud.Setores.Single().Id, StatusValidacao.NaoDeAcordo, "Ajustar a janela.");
 
+        Assert.Equal(StatusGmud.Rascunho, gmud.Status);
         Assert.False(gmud.PodeSerExcluidaPor(Solicitante));
     }
 

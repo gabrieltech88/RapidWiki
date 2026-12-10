@@ -20,7 +20,22 @@ internal static class GmudSuporte
         currentUser.IsInRole(Roles.Admin) || currentUser.IsInRole(Roles.Editor);
 
     /// <summary>
-    /// Confere se os departamentos existem e se o responsável técnico e os validadores são usuários ativos.
+    /// Monta o ator da GMUD com o perfil da sessão e, do cadastro, a marca de gerente e os departamentos.
+    /// </summary>
+    public static async Task<AtorGmud> AtorAsync(ICurrentUser currentUser, IUsuarioRepository usuarioRepository)
+    {
+        var usuario = await usuarioRepository.GetByIdAsync(currentUser.Id)
+            ?? throw new UnauthorizedAccessException("Usuário não encontrado.");
+
+        return new AtorGmud(
+            usuario.Id,
+            PerfilGestor(currentUser),
+            usuario.Gerente,
+            usuario.Departamentos.Select(d => d.Id).ToHashSet());
+    }
+
+    /// <summary>
+    /// Confere se os departamentos existem e se o responsável técnico é usuário ativo.
     /// </summary>
     public static async Task ValidarReferenciasAsync(
         DadosGmud dados,
@@ -36,22 +51,16 @@ internal static class GmudSuporte
             }
         }
 
-        var usuariosIds = dados.Setores
-            .Select(s => s.ValidadorId)
-            .Append(dados.ResponsavelTecnicoId)
-            .OfType<Guid>()
-            .ToHashSet();
-
-        if (usuariosIds.Count == 0)
+        if (dados.ResponsavelTecnicoId is not { } responsavelId)
         {
             return;
         }
 
-        var ativos = await usuarioRepository.GetIdsAtivosAsync(usuariosIds, cancellationToken);
+        var ativos = await usuarioRepository.GetIdsAtivosAsync([responsavelId], cancellationToken);
 
-        if (usuariosIds.Any(id => !ativos.Contains(id)))
+        if (!ativos.Contains(responsavelId))
         {
-            throw new GmudOperacaoInvalidaException("O responsável técnico e os validadores precisam ser usuários ativos da wiki.");
+            throw new GmudOperacaoInvalidaException("O responsável técnico precisa ser um usuário ativo da wiki.");
         }
     }
 

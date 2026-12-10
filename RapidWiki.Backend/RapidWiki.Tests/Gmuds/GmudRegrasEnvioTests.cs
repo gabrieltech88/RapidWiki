@@ -19,14 +19,24 @@ public class GmudRegrasEnvioTests
         Assert.Equal(SituacaoRegra.Ok, GmudRegras.E01CamposObrigatorios(Nova()).Situacao);
 
     [Fact]
-    public void E01_erro_sem_justificativa_e_equipamentos()
+    public void E01_erro_sem_justificativa_risco_da_nao_implementacao_e_ambiente()
     {
-        var regra = GmudRegras.E01CamposObrigatorios(Nova(DadosValidos() with { Justificativa = " ", EquipamentosAfetados = "" }));
+        var regra = GmudRegras.E01CamposObrigatorios(Nova(DadosValidos() with
+        {
+            Justificativa = " ",
+            RiscoNaoImplementacao = "",
+            AmbientesAfetados = []
+        }));
 
         Assert.Equal(SituacaoRegra.Erro, regra.Situacao);
         Assert.Contains("justificativa", regra.Mensagem);
-        Assert.Contains("equipamentos", regra.Mensagem);
+        Assert.Contains("risco da não implementação", regra.Mensagem);
+        Assert.Contains("ambiente afetado", regra.Mensagem);
     }
+
+    [Fact]
+    public void E01_protocolo_ixc_e_opcional() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E01CamposObrigatorios(Nova(DadosValidos() with { ProtocolosIxc = [] })).Situacao);
 
     [Fact]
     public void E02_ok_com_setores_distintos_e_descritos()
@@ -35,8 +45,8 @@ public class GmudRegrasEnvioTests
         {
             Setores =
             [
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema", ValidadorA),
-                new DadosSetorImpactado(DepartamentoB, TipoImpacto.SemImpacto, null, ValidadorB)
+                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema"),
+                new DadosSetorImpactado(DepartamentoB, TipoImpacto.SemImpacto, null)
             ]
         };
 
@@ -54,8 +64,8 @@ public class GmudRegrasEnvioTests
         {
             Setores =
             [
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema", ValidadorA),
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Degradado, "Lentidão", ValidadorB)
+                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema"),
+                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Degradado, "Lentidão")
             ]
         };
 
@@ -67,7 +77,7 @@ public class GmudRegrasEnvioTests
     {
         var dados = DadosValidos() with
         {
-            Setores = [new DadosSetorImpactado(DepartamentoA, TipoImpacto.Degradado, " ", ValidadorA)]
+            Setores = [new DadosSetorImpactado(DepartamentoA, TipoImpacto.Degradado, " ")]
         };
 
         Assert.Equal(SituacaoRegra.Erro, GmudRegras.E02SetoresImpactados(Nova(dados)).Situacao);
@@ -234,37 +244,15 @@ public class GmudRegrasEnvioTests
     }
 
     [Fact]
-    public void E09_ok_com_responsavel_e_validadores() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E09Pessoas(Nova()).Situacao);
+    public void E09_ok_com_responsavel_tecnico() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E09ResponsavelTecnico(Nova()).Situacao);
 
     [Fact]
     public void E09_erro_sem_responsavel_tecnico()
     {
         var dados = DadosValidos() with { ResponsavelTecnicoId = null };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E09Pessoas(Nova(dados)).Situacao);
-    }
-
-    [Fact]
-    public void E09_erro_setor_sem_validador()
-    {
-        var dados = DadosValidos() with
-        {
-            Setores = [new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema", null)]
-        };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E09Pessoas(Nova(dados)).Situacao);
-    }
-
-    [Fact]
-    public void E09_erro_responsavel_tecnico_como_validador()
-    {
-        var dados = DadosValidos() with
-        {
-            Setores = [new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema", ResponsavelTecnico)]
-        };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E09Pessoas(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E09ResponsavelTecnico(Nova(dados)).Situacao);
     }
 
     [Fact]

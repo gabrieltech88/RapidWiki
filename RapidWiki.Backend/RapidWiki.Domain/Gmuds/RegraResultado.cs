@@ -3,8 +3,10 @@ namespace RapidWiki.Domain.Gmuds;
 public enum EtapaRegra
 {
     Envio,
+    Validacao,
     Aprovacao,
-    Encerramento
+    Encerramento,
+    Conclusao
 }
 
 public enum SituacaoRegra

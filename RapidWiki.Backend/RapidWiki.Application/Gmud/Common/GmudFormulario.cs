@@ -10,9 +10,12 @@ public record GmudFormulario
 {
     public string Titulo { get; init; } = string.Empty;
     public TipoGmud Tipo { get; init; }
+    public PrioridadeGmud Prioridade { get; init; }
     public string? OQueSeraFeito { get; init; }
     public string? Justificativa { get; init; }
-    public string? EquipamentosAfetados { get; init; }
+    public string? RiscoNaoImplementacao { get; init; }
+    public List<string> ProtocolosIxc { get; init; } = [];
+    public List<string> AmbientesAfetados { get; init; } = [];
     public bool HaveraIndisponibilidade { get; init; }
     public int? DuracaoIndisponibilidadeMinutos { get; init; }
     public bool ImpactaClientes { get; init; }
@@ -37,9 +40,12 @@ public record GmudFormulario
     public DadosGmud ParaDados() => new(
         Titulo,
         Tipo,
+        Prioridade,
         OQueSeraFeito ?? string.Empty,
         Justificativa ?? string.Empty,
-        EquipamentosAfetados ?? string.Empty,
+        RiscoNaoImplementacao,
+        ProtocolosIxc ?? [],
+        AmbientesAfetados ?? [],
         HaveraIndisponibilidade,
         DuracaoIndisponibilidadeMinutos,
         ImpactaClientes,

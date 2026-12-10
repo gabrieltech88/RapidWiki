@@ -32,6 +32,7 @@ public class GmudRepository : IGmudRepository
             .Include(g => g.Aprovador)
             .Include(g => g.Setores).ThenInclude(s => s.Departamento)
             .Include(g => g.Setores).ThenInclude(s => s.Validador)
+            .Include(g => g.Setores).ThenInclude(s => s.Avaliador)
             .Include(g => g.Passos).ThenInclude(p => p.ExecutadoPor)
             .Include(g => g.Comunicacoes).ThenInclude(c => c.EnviadaPor)
             .Include(g => g.Historico).ThenInclude(h => h.Usuario)
@@ -96,6 +97,7 @@ public class GmudRepository : IGmudRepository
                 Codigo = g.Codigo,
                 Titulo = g.Titulo,
                 Tipo = g.Tipo,
+                Prioridade = g.Prioridade,
                 Status = g.Status,
                 Risco = g.Risco,
                 InicioPrevisto = g.InicioPrevisto,
@@ -104,7 +106,7 @@ public class GmudRepository : IGmudRepository
                 QuantidadeClientes = g.QuantidadeClientes,
                 AprovacaoPendente = g.Tipo == TipoGmud.Emergencial
                     && g.AprovadorId == null
-                    && (g.Status == StatusGmud.EmExecucao || g.Status == StatusGmud.Concluida),
+                    && (g.Status == StatusGmud.EmExecucao || g.Status == StatusGmud.ValidacaoExecucao),
                 Solicitante = new UsuarioResumoDto(g.Solicitante.Id, g.Solicitante.Nome),
                 ResponsavelTecnico = g.ResponsavelTecnico == null
                     ? null

@@ -55,6 +55,7 @@ public class UpdateUsuarioHandler : IRequestHandler<UpdateUsuarioRequest, Guid>
         try
         {
             usuario.Atualizar(request.Nome, departamentos);
+            usuario.DefinirGerente(request.Gerente);
             
             await _identityService.UpdateUsuarioAsync(request.Id, request.Email, request.Role);
             await _unitOfWork.SaveChangesAsync();

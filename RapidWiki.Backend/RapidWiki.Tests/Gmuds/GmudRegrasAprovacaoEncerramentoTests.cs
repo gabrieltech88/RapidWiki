@@ -8,37 +8,27 @@ public class GmudRegrasAprovacaoEncerramentoTests
 {
     [Fact]
     public void A01_ok_aprovador_diferente_do_solicitante() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.A01AprovadorDiferenteDoSolicitante(Nova(), Aprovador).Situacao);
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.A01AprovadorDiferenteDoSolicitante(Nova(), Gerente).Situacao);
 
     [Fact]
     public void A01_erro_solicitante_aprovando_a_propria_gmud() =>
         Assert.Equal(SituacaoRegra.Erro, GmudRegras.A01AprovadorDiferenteDoSolicitante(Nova(), Solicitante).Situacao);
 
     [Fact]
-    public void A02_ok_com_parecer() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.A02ParecerObrigatorio("Falta o horário do backup.").Situacao);
-
-    [Fact]
-    public void A02_erro_sem_parecer() =>
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.A02ParecerObrigatorio("  ").Situacao);
-
-    [Fact]
-    public void F01_ok_e_conclui_com_sucesso()
+    public void F01_ok_e_encerra_com_sucesso()
     {
-        var gmud = ProntaParaConcluir();
-
-        gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
+        var gmud = EmValidacaoExecucao();
 
         Assert.Equal(SituacaoRegra.Ok, GmudRegras.F01DadosDoEncerramento(gmud).Situacao);
-        Assert.Equal(StatusGmud.Concluida, gmud.Status);
+        Assert.Equal(StatusGmud.ValidacaoExecucao, gmud.Status);
     }
 
     [Fact]
     public void F01_erro_sucesso_com_ressalvas_sem_observacoes()
     {
-        var gmud = ProntaParaConcluir();
+        var gmud = ProntaParaEncerrar();
 
-        var erro = RegraFalha(() => gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.SucessoComRessalvas, " "));
+        var erro = RegraFalha(() => gmud.EncerrarExecucao(AtorTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.SucessoComRessalvas, " "));
 
         Assert.Equal(SituacaoRegra.Erro, Regra(erro.Regras, "F01").Situacao);
         Assert.Equal(StatusGmud.EmExecucao, gmud.Status);
@@ -47,16 +37,16 @@ public class GmudRegrasAprovacaoEncerramentoTests
     [Fact]
     public void F01_erro_sem_resultado()
     {
-        var gmud = ProntaParaConcluir();
+        var gmud = ProntaParaEncerrar();
 
-        var erro = RegraFalha(() => gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), null, null));
+        var erro = RegraFalha(() => gmud.EncerrarExecucao(AtorTecnico, DateTime.UtcNow.AddMinutes(1), null, null));
 
         Assert.Equal(SituacaoRegra.Erro, Regra(erro.Regras, "F01").Situacao);
     }
 
     [Fact]
     public void F02_ok_com_todos_os_passos_registrados() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.F02StatusDosPassos(ProntaParaConcluir()).Situacao);
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.F02StatusDosPassos(ProntaParaEncerrar()).Situacao);
 
     [Fact]
     public void F02_erro_com_passo_pendente() =>
@@ -65,75 +55,63 @@ public class GmudRegrasAprovacaoEncerramentoTests
     [Fact]
     public void F02_erro_revertida_com_rollback_pendente()
     {
-        var gmud = ProntaParaConcluir();
+        var gmud = ProntaParaEncerrar();
 
-        var erro = RegraFalha(() => gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Revertida, "BGP não subiu."));
+        var erro = RegraFalha(() => gmud.EncerrarExecucao(AtorTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Revertida, "BGP não subiu."));
 
         Assert.Equal(SituacaoRegra.Erro, Regra(erro.Regras, "F02").Situacao);
     }
 
     [Fact]
-    public void A03_ok_com_todos_os_validadores_de_acordo()
+    public void V01_conta_os_setores_de_acordo()
     {
-        var gmud = Enviada();
-        TodosDeAcordo(gmud);
+        var gmud = Enviada(DadosDoisSetores());
+        var setorA = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoA);
+        gmud.RegistrarValidacao(AtorValidadorA, setorA.Id, StatusValidacao.DeAcordo, null);
 
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.A03ValidadoresDeAcordo(gmud).Situacao);
-    }
+        var regra = GmudRegras.V01SetoresDeAcordo(gmud);
 
-    [Fact]
-    public void A03_erro_com_validador_pendente_e_aprovacao_recusada()
-    {
-        var dados = DadosValidos() with
-        {
-            Setores =
-            [
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema", ValidadorA),
-                new DadosSetorImpactado(DepartamentoB, TipoImpacto.Degradado, "Lentidão", ValidadorB)
-            ]
-        };
-        var gmud = Enviada(dados);
-        var setorA = gmud.Setores.Single(s => s.ValidadorId == ValidadorA);
-        gmud.RegistrarValidacao(ValidadorA, setorA.Id, StatusValidacao.DeAcordo, null);
-
-        var regra = GmudRegras.A03ValidadoresDeAcordo(gmud);
         Assert.Equal(SituacaoRegra.Erro, regra.Situacao);
         Assert.Contains("1 de 2", regra.Mensagem);
-
-        var erro = RegraFalha(() => gmud.Aprovar(Aprovador, null));
-        Assert.Equal(SituacaoRegra.Erro, Regra(erro.Regras, "A03").Situacao);
-        Assert.Equal(StatusGmud.AguardandoAprovacao, gmud.Status);
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.V01SetoresDeAcordo(Aprovada()).Situacao);
     }
 
     [Fact]
-    public void A03_erro_com_validador_nao_de_acordo()
+    public void C01_conta_os_setores_que_comentaram_a_execucao()
     {
-        var gmud = Enviada();
-        var setor = gmud.Setores.Single();
-        gmud.RegistrarValidacao(ValidadorA, setor.Id, StatusValidacao.NaoDeAcordo, "Janela coincide com o plantão.");
+        var gmud = EmValidacaoExecucao(DadosDoisSetores());
+        var setorA = gmud.Setores.Single(s => s.DepartamentoId == DepartamentoA);
+        gmud.RegistrarAvaliacao(AtorValidadorA, setorA.Id, StatusAvaliacao.SemRessalvas, "Ok");
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.A03ValidadoresDeAcordo(gmud).Situacao);
+        var regra = GmudRegras.C01SetoresAvaliaram(gmud);
+
+        Assert.Equal(SituacaoRegra.Erro, regra.Situacao);
+        Assert.Contains("1 de 2", regra.Mensagem);
     }
+
+    [Fact]
+    public void C02_nao_se_aplica_a_gmud_normal() =>
+        Assert.Equal(SituacaoRegra.NaoAplicavel, GmudRegras.C02AprovacaoEmergencial(EmValidacaoExecucao()).Situacao);
 
     [Fact]
     public void F03_ok_com_comunicacoes_enviadas() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.F03ComunicacoesEnviadas(ProntaParaConcluir()).Situacao);
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.F03ComunicacoesEnviadas(ProntaParaEncerrar()).Situacao);
 
     [Fact]
-    public void F03_alerta_nao_impede_a_conclusao()
+    public void F03_alerta_nao_impede_o_encerramento()
     {
         var gmud = EmExecucao();
 
         foreach (var passo in gmud.PassosExecucao)
         {
-            gmud.RegistrarStatusPasso(ResponsavelTecnico, passo.Id, StatusPassoGmud.Feito);
+            gmud.RegistrarStatusPasso(AtorTecnico, passo.Id, StatusPassoGmud.Feito);
         }
 
         Assert.Equal(SituacaoRegra.Alerta, GmudRegras.F03ComunicacoesEnviadas(gmud).Situacao);
 
-        gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
+        gmud.EncerrarExecucao(AtorTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
 
-        Assert.Equal(StatusGmud.Concluida, gmud.Status);
+        Assert.Equal(StatusGmud.ValidacaoExecucao, gmud.Status);
     }
 
     [Fact]

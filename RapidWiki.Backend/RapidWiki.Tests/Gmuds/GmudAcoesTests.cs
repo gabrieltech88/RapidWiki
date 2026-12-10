@@ -1,4 +1,3 @@
-using RapidWiki.Domain.Enums;
 using RapidWiki.Domain.Gmuds;
 using static RapidWiki.Tests.Gmuds.GmudFixture;
 
@@ -9,66 +8,54 @@ public class GmudAcoesTests
     [Fact]
     public void Solicitante_ve_editar_enviar_e_excluir_no_rascunho()
     {
-        var acoes = GmudAcoes.Para(Nova(), Solicitante, perfilGestor: true);
+        var acoes = GmudAcoes.Para(Nova(), AtorSolicitante);
 
         Assert.True(acoes.PodeEditar);
         Assert.True(acoes.PodeEnviar);
         Assert.True(acoes.PodeExcluir);
-        Assert.False(acoes.PodeAprovar);
+        Assert.Empty(acoes.SetoresParaValidar);
     }
 
     [Fact]
-    public void Solicitante_nao_ve_aprovar_na_propria_gmud()
+    public void Solicitante_nao_ve_validar_a_propria_gmud_mesmo_vinculado_ao_setor() =>
+        Assert.Empty(GmudAcoes.Para(Enviada(), AtorSolicitante).SetoresParaValidar);
+
+    [Fact]
+    public void Editor_ve_somente_os_setores_aos_quais_esta_vinculado()
     {
-        var acoes = GmudAcoes.Para(Enviada(), Solicitante, perfilGestor: true);
+        var gmud = Enviada(DadosDoisSetores());
 
-        Assert.False(acoes.PodeAprovar);
-        Assert.False(acoes.PodeDevolverOuReprovar);
+        var acoes = GmudAcoes.Para(gmud, AtorValidadorA);
+
+        Assert.Equal(gmud.Setores.Single(s => s.DepartamentoId == DepartamentoA).Id, Assert.Single(acoes.SetoresParaValidar));
+        Assert.Empty(GmudAcoes.Para(gmud, AtorComum).SetoresParaValidar);
+        Assert.Empty(GmudAcoes.Para(Aprovada(DadosDoisSetores()), AtorValidadorA).SetoresParaValidar);
     }
 
     [Fact]
-    public void Gestor_ve_aprovar_e_leitor_nao()
-    {
-        var gmud = Enviada();
-
-        Assert.True(GmudAcoes.Para(gmud, Aprovador, perfilGestor: true).PodeAprovar);
-        Assert.False(GmudAcoes.Para(gmud, Aprovador, perfilGestor: false).PodeAprovar);
-    }
+    public void Responsavel_tecnico_ve_iniciar_execucao_mesmo_sem_perfil_gestor() =>
+        Assert.True(GmudAcoes.Para(Aprovada(), AtorTecnico).PodeIniciarExecucao);
 
     [Fact]
-    public void Responsavel_tecnico_ve_iniciar_execucao_mesmo_sem_perfil_gestor()
-    {
-        var acoes = GmudAcoes.Para(Aprovada(), ResponsavelTecnico, perfilGestor: false);
-
-        Assert.True(acoes.PodeIniciarExecucao);
-    }
-
-    [Fact]
-    public void Validador_ve_iniciar_execucao_e_o_solicitante_nao()
+    public void Quem_responde_pelo_setor_ve_iniciar_execucao_e_quem_nao_responde_nao()
     {
         var gmud = Aprovada();
 
-        Assert.True(GmudAcoes.Para(gmud, ValidadorA, perfilGestor: false).PodeIniciarExecucao);
-        Assert.False(GmudAcoes.Para(gmud, Solicitante, perfilGestor: true).PodeIniciarExecucao);
+        Assert.True(GmudAcoes.Para(gmud, AtorValidadorA).PodeIniciarExecucao);
+        Assert.False(GmudAcoes.Para(gmud, AtorValidadorB).PodeIniciarExecucao);
+        Assert.False(GmudAcoes.Para(gmud, AtorComum).PodeIniciarExecucao);
     }
 
     [Fact]
-    public void Validador_ve_somente_o_proprio_setor_enquanto_aguarda_aprovacao()
+    public void Validacao_da_execucao_mostra_os_setores_para_avaliar()
     {
-        var dados = DadosValidos() with
-        {
-            Setores =
-            [
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema", ValidadorA),
-                new DadosSetorImpactado(DepartamentoB, TipoImpacto.Degradado, "Lentidão", ValidadorB)
-            ]
-        };
-        var gmud = Enviada(dados);
+        var gmud = EmValidacaoExecucao();
 
-        var acoes = GmudAcoes.Para(gmud, ValidadorA, perfilGestor: false);
+        var acoes = GmudAcoes.Para(gmud, AtorValidadorA);
 
-        Assert.Equal(gmud.Setores.Single(s => s.ValidadorId == ValidadorA).Id, Assert.Single(acoes.SetoresParaValidar));
-        Assert.Empty(GmudAcoes.Para(Aprovada(dados), ValidadorA, perfilGestor: false).SetoresParaValidar);
+        Assert.Equal(gmud.Setores.Single().Id, Assert.Single(acoes.SetoresParaAvaliar));
+        Assert.False(acoes.PodeEncerrarExecucao);
+        Assert.Empty(GmudAcoes.Para(gmud, AtorTecnico).SetoresParaAvaliar);
     }
 
     [Fact]
@@ -76,21 +63,19 @@ public class GmudAcoesTests
     {
         var gmud = Concluida();
 
-        var leitor = GmudAcoes.Para(gmud, Guid.NewGuid(), perfilGestor: false);
+        var leitor = GmudAcoes.Para(gmud, Ator(Guid.NewGuid(), gestor: false, gerente: false));
         Assert.True(leitor.PodeRegistrarOcorrencia);
         Assert.False(leitor.PodeCriarCorrecao);
-        Assert.True(GmudAcoes.Para(gmud, Aprovador, perfilGestor: true).PodeCriarCorrecao);
+        Assert.True(GmudAcoes.Para(gmud, AtorValidadorA).PodeCriarCorrecao);
     }
 
     [Fact]
-    public void Emergencial_em_execucao_mostra_aprovacao_posterior()
+    public void Somente_gerente_ve_aprovar_a_emergencial()
     {
-        var gmud = Nova(DadosValidos() with { Tipo = TipoGmud.Emergencial });
-        gmud.IniciarExecucao(ResponsavelTecnico, Codigo);
+        var gmud = EmergencialEmExecucao();
 
-        var acoes = GmudAcoes.Para(gmud, Aprovador, perfilGestor: true);
-
-        Assert.True(acoes.PodeAprovar);
-        Assert.False(acoes.PodeDevolverOuReprovar);
+        Assert.True(GmudAcoes.Para(gmud, AtorGerente).PodeAprovarEmergencial);
+        Assert.False(GmudAcoes.Para(gmud, AtorValidadorA).PodeAprovarEmergencial);
+        Assert.False(GmudAcoes.Para(EmExecucao(), AtorGerente).PodeAprovarEmergencial);
     }
 }

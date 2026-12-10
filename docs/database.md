@@ -6,7 +6,7 @@ A RapidWiki usa MySQL com EF Core 9.0.19 e o provedor Pomelo 9.0.0. `AddInfrastr
 
 | Entidade | Dados e restrições |
 | --- | --- |
-| `Usuario` | GUID compartilhado com a conta Identity pelo código, nome e indicador `DeveAlterarSenha`. O modelo EF não declara uma FK entre `Usuarios` e `AspNetUsers`. |
+| `Usuario` | GUID compartilhado com a conta Identity pelo código, nome, indicador `DeveAlterarSenha` e marca `Gerente` (aprova GMUD emergencial). O modelo EF não declara uma FK entre `Usuarios` e `AspNetUsers`. |
 | `Departamento` | GUID e nome com índice único. A associação com usuários delimita o acesso em consultas da aplicação. |
 | `DepartamentoFavorito` | Preferência por conta na tabela `DepartamentosFavoritos`. Chave primária `(UsuarioId, DepartamentoId)`, data de criação em UTC e exclusão em cascata ao excluir o usuário ou o departamento. |
 | `Procedimento` | Título, descrição, conteúdo, status, datas de criação/alteração e departamentos. Autor obrigatório, com exclusão do autor restrita enquanto houver referência. O último atualizador é opcional. |
@@ -47,18 +47,18 @@ As associações de usuários, procedimentos publicados ou em rascunho inicial, 
 
 ## GMUD
 
-As tabelas da GMUD foram criadas pela migration `AddGmud`, sem alterar tabelas existentes. O processo e as regras estão em [GMUD](gmud.md).
+As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. O processo e as regras estão em [GMUD](gmud.md).
 
 | Tabela | Dados e restrições |
 | --- | --- |
-| `Gmuds` | Código `GMUD-AAAA-NNNN` único e nulo até o envio, GMUD de origem (correção), título (até 120), tipo, status, risco e resultado como inteiros, textos da descrição e do rollback, janela, backup, indicadores de indisponibilidade e de clientes, aprovação, encerramento e data de conclusão. Índices em `Status` e `InicioPrevisto`. |
-| `GmudSetoresImpactados` | Departamento, tipo de impacto, descrição, validador e posição do validador (De acordo ou Não de acordo), motivo e data |
+| `Gmuds` | Código `GMUD-AAAA-NNNN` único e nulo até o envio, GMUD de origem (correção), título (até 120), tipo, prioridade, status, risco e resultado como inteiros, textos da descrição, do risco da não implementação e do rollback, protocolos IXC e ambientes afetados como listas de texto em JSON (`longtext`, coleções primitivas do EF), janela, backup, indicadores de indisponibilidade e de clientes, aprovação do gerente (emergencial), encerramento e data de conclusão. Índices em `Status` e `InicioPrevisto`. |
+| `GmudSetoresImpactados` | Departamento, tipo de impacto e descrição. Validação do plano: quem validou, posição (De acordo ou Não de acordo), observação e data. Validação da execução: quem comentou, avaliação (Sem ressalvas ou Com ressalvas), comentário e data |
 | `GmudPassos` | Tipo (Execução ou Rollback), ordem, descrição, responsável em texto (até 200), status, horário e usuário que registrou a execução |
 | `GmudComunicacoes` | Ordem, parte e contato (até 200), canal, momento, indicador de envio, horário e usuário que registrou |
 | `GmudHistorico` | Usuário, papel do usuário na ação, ação, status anterior e novo, comentário e data. Índice em `(GmudId, Data)` |
 | `GmudOcorrencias` | Tipo, descrição, setor afetado opcional, quem registrou e quando |
 
-As tabelas filhas são excluídas em cascata com a GMUD. As referências a `Usuarios` (solicitante, responsável técnico, aprovador, validador, quem registrou passos, comunicações e ocorrências e autor do histórico), a `Departamentos` e à GMUD de origem usam `Restrict`: um departamento citado em alguma GMUD não pode ser excluído, e o caso de uso responde `409` antes de chegar ao banco. Os IDs são gerados pelo domínio (`ValueGeneratedNever`), o que permite ao EF inserir as linhas filhas novas de uma GMUD já carregada. As colunas de data guardam UTC.
+As tabelas filhas são excluídas em cascata com a GMUD. As referências a `Usuarios` (solicitante, responsável técnico, aprovador, validador, avaliador, quem registrou passos, comunicações e ocorrências e autor do histórico), a `Departamentos` e à GMUD de origem usam `Restrict`: um departamento citado em alguma GMUD não pode ser excluído, e o caso de uso responde `409` antes de chegar ao banco. Os IDs são gerados pelo domínio (`ValueGeneratedNever`), o que permite ao EF inserir as linhas filhas novas de uma GMUD já carregada. As colunas de data guardam UTC.
 
 ```mermaid
 erDiagram
@@ -68,6 +68,7 @@ erDiagram
     Gmuds ||--o{ GmudSetoresImpactados : "setores"
     Departamentos ||--o{ GmudSetoresImpactados : "setor"
     Usuarios |o--o{ GmudSetoresImpactados : "validador"
+    Usuarios |o--o{ GmudSetoresImpactados : "avaliador"
     Gmuds ||--o{ GmudPassos : "plano e rollback"
     Gmuds ||--o{ GmudComunicacoes : "comunicacao"
     Gmuds ||--o{ GmudHistorico : "historico"
@@ -81,7 +82,7 @@ erDiagram
 
 Os arquivos e o snapshot ficam em [Infrastructure/Persistence/Migrations](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/Migrations/). A API usa `Database.MigrateAsync()` antes de atender e em seguida chama `DatabaseSeeder`, que prepara roles e o administrador inicial conforme a configuração.
 
-A migration `AddDepartamentosFavoritos` cria a tabela de preferências. Os dados de acesso continuam definidos pelos vínculos e perfis existentes. A migration `AddGmud` cria as tabelas da GMUD.
+A migration `AddDepartamentosFavoritos` cria a tabela de preferências. Os dados de acesso continuam definidos pelos vínculos e perfis existentes. A migration `AddGmud` cria as tabelas da GMUD e a coluna `Usuarios.Gerente`. Ela foi regenerada na revisão do fluxo e ainda não foi publicada. Um banco local que aplicou a versão anterior (`20261210155818_AddGmud`, do commit `65acd0b`) precisa revertê-la com aquele código, com `dotnet ef database update AddDepartamentosFavoritos`, antes de aplicar a atual. A reversão apaga as GMUDs locais.
 
 Para gerar uma migration, use a ferramenta `dotnet-ef` na mesma versão do EF Core (9.0.19) e o projeto da API como inicialização, com `ASPNETCORE_ENVIRONMENT=Development` para ler a conexão local. A detecção da versão do MySQL exige o banco acessível.
 

@@ -10,11 +10,11 @@ public static class GmudTextos
     public static string Status(StatusGmud status) => status switch
     {
         StatusGmud.Rascunho => "Rascunho",
-        StatusGmud.AguardandoAprovacao => "Aguardando aprovação",
+        StatusGmud.EmValidacao => "Em validação",
         StatusGmud.Aprovada => "Aprovada",
         StatusGmud.EmExecucao => "Em execução",
+        StatusGmud.ValidacaoExecucao => "Validação da execução",
         StatusGmud.Concluida => "Concluída",
-        StatusGmud.Reprovada => "Reprovada",
         StatusGmud.Cancelada => "Cancelada",
         _ => status.ToString()
     };

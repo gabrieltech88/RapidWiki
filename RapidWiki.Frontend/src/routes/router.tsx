@@ -11,6 +11,9 @@ import { Department } from "@/pages/Department/Department";
 import { Departments } from "@/pages/Departments/Departments";
 import { DocumentationStandard } from "@/pages/DocumentationStandard/DocumentationStandard";
 import { Drafts } from "@/pages/Drafts/Drafts";
+import { GmudDetail } from "@/pages/Gmud/GmudDetail";
+import { GmudForm } from "@/pages/Gmud/GmudForm";
+import { GmudList } from "@/pages/Gmud/GmudList";
 import { Home } from "@/pages/Home/Home";
 import { Login } from "@/pages/Login/Login";
 import { Procedure } from "@/pages/Procedure/Procedure";
@@ -103,6 +106,26 @@ export const router = createBrowserRouter([
                     {
                         path: "procedures/:procedureId/edit",
                         element: <ProcedureForm />,
+                    },
+
+                    {
+                        path: "gmuds",
+                        element: <GmudList />,
+                    },
+
+                    {
+                        path: "gmuds/nova",
+                        element: <GmudForm />,
+                    },
+
+                    {
+                        path: "gmuds/:gmudId",
+                        element: <GmudDetail />,
+                    },
+
+                    {
+                        path: "gmuds/:gmudId/editar",
+                        element: <GmudForm />,
                     },
                 ],
             },

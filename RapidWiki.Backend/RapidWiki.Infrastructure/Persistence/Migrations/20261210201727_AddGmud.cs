@@ -11,6 +11,13 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<bool>(
+                name: "Gerente",
+                table: "Usuarios",
+                type: "tinyint(1)",
+                nullable: false,
+                defaultValue: false);
+
             migrationBuilder.CreateTable(
                 name: "Gmuds",
                 columns: table => new
@@ -21,13 +28,18 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                     Titulo = table.Column<string>(type: "varchar(120)", maxLength: 120, nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     Tipo = table.Column<int>(type: "int", nullable: false),
+                    Prioridade = table.Column<int>(type: "int", nullable: false),
                     Status = table.Column<int>(type: "int", nullable: false),
                     SolicitanteId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     OQueSeraFeito = table.Column<string>(type: "longtext", nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     Justificativa = table.Column<string>(type: "longtext", nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
-                    EquipamentosAfetados = table.Column<string>(type: "longtext", nullable: false)
+                    RiscoNaoImplementacao = table.Column<string>(type: "longtext", nullable: false)
+                        .Annotation("MySql:CharSet", "utf8mb4"),
+                    ProtocolosIxc = table.Column<string>(type: "longtext", nullable: false)
+                        .Annotation("MySql:CharSet", "utf8mb4"),
+                    AmbientesAfetados = table.Column<string>(type: "longtext", nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     HaveraIndisponibilidade = table.Column<bool>(type: "tinyint(1)", nullable: false),
                     DuracaoIndisponibilidadeMinutos = table.Column<int>(type: "int", nullable: true),
@@ -245,7 +257,12 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                     StatusValidacao = table.Column<int>(type: "int", nullable: false),
                     ObservacaoValidacao = table.Column<string>(type: "longtext", nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4"),
-                    ValidadoEm = table.Column<DateTime>(type: "datetime(6)", nullable: true)
+                    ValidadoEm = table.Column<DateTime>(type: "datetime(6)", nullable: true),
+                    AvaliadorId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_general_ci"),
+                    StatusAvaliacao = table.Column<int>(type: "int", nullable: false),
+                    ComentarioAvaliacao = table.Column<string>(type: "longtext", nullable: true)
+                        .Annotation("MySql:CharSet", "utf8mb4"),
+                    AvaliadoEm = table.Column<DateTime>(type: "datetime(6)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -262,6 +279,12 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                         principalTable: "Gmuds",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_GmudSetoresImpactados_Usuarios_AvaliadorId",
+                        column: x => x.AvaliadorId,
+                        principalTable: "Usuarios",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_GmudSetoresImpactados_Usuarios_ValidadorId",
                         column: x => x.ValidadorId,
@@ -353,6 +376,11 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                 column: "Status");
 
             migrationBuilder.CreateIndex(
+                name: "IX_GmudSetoresImpactados_AvaliadorId",
+                table: "GmudSetoresImpactados",
+                column: "AvaliadorId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_GmudSetoresImpactados_DepartamentoId",
                 table: "GmudSetoresImpactados",
                 column: "DepartamentoId");
@@ -388,6 +416,10 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "Gmuds");
+
+            migrationBuilder.DropColumn(
+                name: "Gerente",
+                table: "Usuarios");
         }
     }
 }

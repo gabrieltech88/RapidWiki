@@ -60,6 +60,8 @@ interface UserForm {
 
     role: UserRole;
 
+    manager: boolean;
+
     departmentIds: string[];
 }
 
@@ -75,6 +77,7 @@ const EMPTY_USER_FORM: UserForm = {
     email: "",
     password: "",
     role: "User",
+    manager: false,
     departmentIds: [],
 };
 
@@ -352,6 +355,9 @@ export function Admin() {
             role:
                 user.role,
 
+            manager:
+                user.manager,
+
             departmentIds:
                 user.departments.map(
                     (department) =>
@@ -451,6 +457,9 @@ export function Admin() {
                     role:
                         userForm.role,
 
+                    manager:
+                        userForm.manager,
+
                     departmentIds:
                         userForm.departmentIds,
                 });
@@ -473,6 +482,9 @@ export function Admin() {
 
                     role:
                         userForm.role,
+
+                    manager:
+                        userForm.manager,
 
                     departmentIds:
                         userForm.departmentIds,
@@ -907,6 +919,7 @@ export function Admin() {
                                             {
                                                 user.role
                                             }
+                                            {user.manager && " · Gerente"}
                                         </span>
 
 
@@ -1368,6 +1381,27 @@ export function Admin() {
                                     </option>
                                 </select>
                             </label>
+
+
+                            {/* Fora de .form > label, que empilha rótulo e campo. */}
+                            <div>
+                                <label className={styles.checkbox}>
+                                    <input
+                                        type="checkbox"
+                                        checked={userForm.manager}
+                                        onChange={(event) =>
+                                            setUserForm((current) => ({
+                                                ...current,
+                                                manager: event.target.checked,
+                                            }))
+                                        }
+                                    />
+
+                                    <span>
+                                        Gerente (aprova GMUD emergencial)
+                                    </span>
+                                </label>
+                            </div>
 
 
                             <div

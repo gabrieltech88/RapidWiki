@@ -1,17 +1,19 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RapidWiki.Application.AprovarEmergencialGmud;
 using RapidWiki.Application.CancelarGmud;
 using RapidWiki.Application.Common.Authorization;
-using RapidWiki.Application.ConcluirGmud;
 using RapidWiki.Application.CreateGmud;
-using RapidWiki.Application.DecidirGmud;
 using RapidWiki.Application.DeleteGmud;
+using RapidWiki.Application.EncerrarExecucaoGmud;
 using RapidWiki.Application.EnviarGmud;
+using RapidWiki.Application.GetAmbientesGmud;
 using RapidWiki.Application.GetGmudById;
 using RapidWiki.Application.GetGmuds;
 using RapidWiki.Application.GetUsuariosGmud;
 using RapidWiki.Application.IniciarExecucaoGmud;
+using RapidWiki.Application.RegistrarAvaliacaoGmud;
 using RapidWiki.Application.RegistrarComunicacaoGmud;
 using RapidWiki.Application.RegistrarOcorrenciaGmud;
 using RapidWiki.Application.RegistrarPassoGmud;
@@ -22,8 +24,9 @@ using RapidWiki.Domain.Enums;
 namespace RapidWiki.Api.Controllers;
 
 /// <summary>
-/// GMUD (gestão de mudanças). Criar, editar e decidir exigem Editor ou Admin. Validação, execução e ocorrências
-/// ficam abertas a qualquer sessão: o vínculo com a GMUD e os prazos são conferidos pelo domínio.
+/// GMUD (gestão de mudanças). Criar, editar, enviar e cancelar exigem Editor ou Admin. Validação, execução,
+/// aprovação da emergencial e ocorrências ficam abertas a qualquer sessão: o domínio confere perfil, setor,
+/// marca de gerente, vínculo com a GMUD e prazos.
 /// </summary>
 [ApiController]
 [Route("app/v1/gmud")]
@@ -59,6 +62,13 @@ public class GmudController : ControllerBase
         return Ok(await _sender.Send(new GetUsuariosGmudRequest()));
     }
 
+    [Authorize]
+    [HttpGet("get_ambientes")]
+    public async Task<IActionResult> GetAmbientes()
+    {
+        return Ok(await _sender.Send(new GetAmbientesGmudRequest()));
+    }
+
     [Authorize(Roles = Gestores)]
     [HttpPost("create_gmud")]
     public async Task<IActionResult> CreateGmud([FromBody] CreateGmudRequest request)
@@ -90,17 +100,13 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize(Roles = Gestores)]
+    [Authorize]
     [HttpPost("{id:guid}/aprovar")]
-    public Task<IActionResult> Aprovar(Guid id, [FromBody] ParecerBody body) => Decidir(id, DecisaoGmud.Aprovar, body);
-
-    [Authorize(Roles = Gestores)]
-    [HttpPost("{id:guid}/devolver")]
-    public Task<IActionResult> Devolver(Guid id, [FromBody] ParecerBody body) => Decidir(id, DecisaoGmud.Devolver, body);
-
-    [Authorize(Roles = Gestores)]
-    [HttpPost("{id:guid}/reprovar")]
-    public Task<IActionResult> Reprovar(Guid id, [FromBody] ParecerBody body) => Decidir(id, DecisaoGmud.Reprovar, body);
+    public async Task<IActionResult> AprovarEmergencial(Guid id, [FromBody] ParecerBody body)
+    {
+        await _sender.Send(new AprovarEmergencialGmudRequest(id, body.Parecer));
+        return NoContent();
+    }
 
     [Authorize(Roles = Gestores)]
     [HttpPost("{id:guid}/cancelar")]
@@ -143,10 +149,18 @@ public class GmudController : ControllerBase
     }
 
     [Authorize]
-    [HttpPost("{id:guid}/concluir")]
-    public async Task<IActionResult> Concluir(Guid id, [FromBody] ConclusaoBody body)
+    [HttpPost("{id:guid}/encerrar_execucao")]
+    public async Task<IActionResult> EncerrarExecucao(Guid id, [FromBody] EncerramentoBody body)
     {
-        await _sender.Send(new ConcluirGmudRequest(id, body.FimReal, body.Resultado, body.Observacoes));
+        await _sender.Send(new EncerrarExecucaoGmudRequest(id, body.FimReal, body.Resultado, body.Observacoes));
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPut("{id:guid}/setores/{setorId:guid}/avaliacao")]
+    public async Task<IActionResult> RegistrarAvaliacao(Guid id, Guid setorId, [FromBody] AvaliacaoBody body)
+    {
+        await _sender.Send(new RegistrarAvaliacaoGmudRequest(id, setorId, body.Status, body.Comentario));
         return NoContent();
     }
 
@@ -156,12 +170,6 @@ public class GmudController : ControllerBase
     {
         var ocorrenciaId = await _sender.Send(new RegistrarOcorrenciaGmudRequest(id, body.Tipo, body.Descricao, body.DepartamentoId));
         return Created(string.Empty, ocorrenciaId);
-    }
-
-    private async Task<IActionResult> Decidir(Guid id, DecisaoGmud decisao, ParecerBody body)
-    {
-        await _sender.Send(new DecidirGmudRequest(id, decisao, body.Parecer));
-        return NoContent();
     }
 
     public record ParecerBody(string? Parecer);
@@ -176,5 +184,7 @@ public class GmudController : ControllerBase
 
     public record OcorrenciaBody(TipoOcorrencia Tipo, string? Descricao, Guid? DepartamentoId);
 
-    public record ConclusaoBody(DateTime? FimReal, ResultadoGmud? Resultado, string? Observacoes);
+    public record AvaliacaoBody(StatusAvaliacao Status, string? Comentario);
+
+    public record EncerramentoBody(DateTime? FimReal, ResultadoGmud? Resultado, string? Observacoes);
 }

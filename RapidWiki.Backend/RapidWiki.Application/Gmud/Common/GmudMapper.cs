@@ -8,17 +8,20 @@ namespace RapidWiki.Application.Gmuds;
 
 internal static class GmudMapper
 {
-    public static GmudDetalheDto ParaDetalhe(GmudEntity gmud, Guid usuarioId, bool perfilGestor) => new()
+    public static GmudDetalheDto ParaDetalhe(GmudEntity gmud, AtorGmud ator) => new()
     {
         Id = gmud.Id,
         Codigo = gmud.Codigo,
         Titulo = gmud.Titulo,
         Tipo = gmud.Tipo,
+        Prioridade = gmud.Prioridade,
         Status = gmud.Status,
         Solicitante = Resumo(gmud.Solicitante),
         OQueSeraFeito = gmud.OQueSeraFeito,
         Justificativa = gmud.Justificativa,
-        EquipamentosAfetados = gmud.EquipamentosAfetados,
+        RiscoNaoImplementacao = gmud.RiscoNaoImplementacao,
+        ProtocolosIxc = gmud.ProtocolosIxc.ToList(),
+        AmbientesAfetados = gmud.AmbientesAfetados.ToList(),
         HaveraIndisponibilidade = gmud.HaveraIndisponibilidade,
         DuracaoIndisponibilidadeMinutos = gmud.DuracaoIndisponibilidadeMinutos,
         ImpactaClientes = gmud.ImpactaClientes,
@@ -59,7 +62,11 @@ internal static class GmudMapper
                 ResumoOpcional(s.Validador),
                 s.StatusValidacao,
                 s.ObservacaoValidacao,
-                s.ValidadoEm))
+                s.ValidadoEm,
+                ResumoOpcional(s.Avaliador),
+                s.StatusAvaliacao,
+                s.ComentarioAvaliacao,
+                s.AvaliadoEm))
             .ToList(),
         PassosExecucao = gmud.PassosExecucao.Select(Passo).ToList(),
         PassosRollback = gmud.PassosRollback.Select(Passo).ToList(),
@@ -82,13 +89,16 @@ internal static class GmudMapper
                 o.RegistradaEm))
             .ToList(),
         RegrasEnvio = GmudRegras.Envio(gmud).Select(GmudRegraDto.De).ToList(),
-        RegrasAprovacao = gmud.Status == StatusGmud.AguardandoAprovacao || gmud.AprovacaoPendente
-            ? GmudRegras.Aprovacao(gmud).Select(GmudRegraDto.De).ToList()
+        RegrasValidacao = gmud.Status == StatusGmud.EmValidacao
+            ? GmudRegras.Validacao(gmud).Select(GmudRegraDto.De).ToList()
             : [],
-        RegrasEncerramento = gmud.Status is StatusGmud.EmExecucao or StatusGmud.Concluida
+        RegrasEncerramento = gmud.Status == StatusGmud.EmExecucao
             ? GmudRegras.Encerramento(gmud).Select(GmudRegraDto.De).ToList()
             : [],
-        Acoes = GmudAcoes.Para(gmud, usuarioId, perfilGestor)
+        RegrasConclusao = gmud.Status is StatusGmud.EmExecucao or StatusGmud.ValidacaoExecucao
+            ? GmudRegras.Conclusao(gmud).Select(GmudRegraDto.De).ToList()
+            : [],
+        Acoes = GmudAcoes.Para(gmud, ator)
     };
 
     private static GmudReferenciaDto Referencia(GmudEntity gmud) => new(gmud.Id, gmud.Codigo, gmud.Titulo, gmud.Status);

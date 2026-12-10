@@ -109,6 +109,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             setor.Property(s => s.Id).ValueGeneratedNever();
             setor.HasOne(s => s.Departamento).WithMany().HasForeignKey(s => s.DepartamentoId).OnDelete(DeleteBehavior.Restrict);
             setor.HasOne(s => s.Validador).WithMany().HasForeignKey(s => s.ValidadorId).OnDelete(DeleteBehavior.Restrict);
+            setor.HasOne(s => s.Avaliador).WithMany().HasForeignKey(s => s.AvaliadorId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<GmudPasso>(passo =>

@@ -1,0 +1,281 @@
+import { AlertCircle, CalendarClock, ClipboardList, Plus, Search, UserRound, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+
+import { useAuth } from "@/hooks/useAuth";
+import { diaParaIso, formatarDataHora, opcoes, STATUS_GMUD, TIPO_GMUD } from "@/lib/gmud";
+import { getDepartments, getDepartmentsForProcedure } from "@/services/departmentService";
+import { getGmuds } from "@/services/gmudService";
+import type { Department } from "@/types/Department";
+import type { GmudPagina, StatusGmud, TipoGmud } from "@/types/Gmud";
+
+import styles from "./Gmud.module.css";
+import { Carregando, GmudBadges } from "./GmudParts";
+
+const FILTROS = ["search", "status", "tipo", "setor", "de", "ate"] as const;
+
+type Estado =
+    | { tipo: "carregando" }
+    | { tipo: "erro"; mensagem: string }
+    | { tipo: "pronto"; pagina: GmudPagina };
+
+export function GmudList() {
+    const { hasRole } = useAuth();
+    const canWrite = hasRole("Admin") || hasRole("Editor");
+    const [params, setParams] = useSearchParams();
+    const [busca, setBusca] = useState(params.get("search") ?? "");
+    const [departamentos, setDepartamentos] = useState<Department[]>([]);
+    const [resultado, setResultado] = useState<{ chave: string; estado: Estado }>();
+    const [recarregar, setRecarregar] = useState(0);
+
+    const page = Math.max(1, Number(params.get("page")) || 1);
+    const search = params.get("search") ?? "";
+    const status = (params.get("status") ?? "") as StatusGmud | "";
+    const tipo = (params.get("tipo") ?? "") as TipoGmud | "";
+    const setor = params.get("setor") ?? "";
+    const de = params.get("de") ?? "";
+    const ate = params.get("ate") ?? "";
+    const temFiltro = FILTROS.some((chave) => params.get(chave));
+    const chave = JSON.stringify([page, search, status, tipo, setor, de, ate, recarregar]);
+    const estado: Estado = resultado?.chave === chave ? resultado.estado : { tipo: "carregando" };
+
+    function alterar(valores: Partial<Record<(typeof FILTROS)[number] | "page", string>>) {
+        setParams((atual) => {
+            const proximo = new URLSearchParams(atual);
+
+            for (const [chave, valor] of Object.entries(valores)) {
+                if (valor) {
+                    proximo.set(chave, valor);
+                } else {
+                    proximo.delete(chave);
+                }
+            }
+
+            if (!("page" in valores)) {
+                proximo.delete("page");
+            }
+
+            return proximo;
+        }, { replace: true });
+    }
+
+    function limparFiltros() {
+        setBusca("");
+        setParams(new URLSearchParams(), { replace: true });
+    }
+
+    // A busca é aplicada depois de uma pausa na digitação.
+    useEffect(() => {
+        if (busca.trim() === search) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => alterar({ search: busca.trim() }), 350);
+        return () => window.clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- alterar só lê o estado mais recente da URL
+    }, [busca, search]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const carregar = canWrite ? getDepartmentsForProcedure : getDepartments;
+
+        carregar(controller.signal)
+            .then(setDepartamentos)
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setDepartamentos([]);
+                }
+            });
+
+        return () => controller.abort();
+    }, [canWrite]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        getGmuds({
+            page,
+            search,
+            status: status || undefined,
+            tipo: tipo || undefined,
+            departamentoId: setor || undefined,
+            de: diaParaIso(de, false),
+            ate: diaParaIso(ate, true),
+        }, controller.signal)
+            .then((pagina) => setResultado({ chave, estado: { tipo: "pronto", pagina } }))
+            .catch((error: Error) => {
+                if (!controller.signal.aborted) {
+                    setResultado({ chave, estado: { tipo: "erro", mensagem: error.message } });
+                }
+            });
+
+        return () => controller.abort();
+    }, [chave, page, search, status, tipo, setor, de, ate]);
+
+    return (
+        <div className={styles.page}>
+            <header className={styles.header}>
+                <div>
+                    <div className={styles.title}>
+                        <ClipboardList size={22} aria-hidden="true" />
+                        <h1>GMUDs</h1>
+                    </div>
+                    <p className={styles.subtitle}>
+                        Mudanças planejadas e executadas, com impacto nos setores, validação e resultado.
+                    </p>
+                </div>
+
+                {canWrite && (
+                    <Link to="/gmuds/nova" className={styles.primaryButton}>
+                        <Plus size={15} aria-hidden="true" /> Nova GMUD
+                    </Link>
+                )}
+            </header>
+
+            <div className={styles.filters} role="search">
+                <div className={styles.searchBox}>
+                    <Search size={15} aria-hidden="true" />
+                    <input
+                        type="search"
+                        value={busca}
+                        onChange={(event) => setBusca(event.target.value)}
+                        placeholder="Buscar por código ou título"
+                        aria-label="Buscar por código ou título"
+                    />
+                </div>
+
+                <select value={status} onChange={(event) => alterar({ status: event.target.value })} aria-label="Status">
+                    <option value="">Todos os status</option>
+                    {opcoes(STATUS_GMUD).map((opcao) => (
+                        <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
+                    ))}
+                </select>
+
+                <select value={tipo} onChange={(event) => alterar({ tipo: event.target.value })} aria-label="Tipo">
+                    <option value="">Todos os tipos</option>
+                    {opcoes(TIPO_GMUD).map((opcao) => (
+                        <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
+                    ))}
+                </select>
+
+                <select value={setor} onChange={(event) => alterar({ setor: event.target.value })} aria-label="Setor impactado">
+                    <option value="">Todos os setores</option>
+                    {departamentos.map((departamento) => (
+                        <option key={departamento.id} value={departamento.id}>{departamento.name}</option>
+                    ))}
+                </select>
+            </div>
+
+            <div className={styles.periodFilters}>
+                <span>Janela entre</span>
+                <input type="date" value={de} max={ate || undefined} onChange={(event) => alterar({ de: event.target.value })} aria-label="Data inicial da janela" />
+                <span>e</span>
+                <input type="date" value={ate} min={de || undefined} onChange={(event) => alterar({ ate: event.target.value })} aria-label="Data final da janela" />
+                {temFiltro && (
+                    <button type="button" className={styles.linkButton} onClick={limparFiltros}>
+                        Limpar filtros
+                    </button>
+                )}
+            </div>
+
+            {estado.tipo === "carregando" && <Carregando />}
+
+            {estado.tipo === "erro" && (
+                <div className={styles.empty}>
+                    <AlertCircle size={22} aria-hidden="true" />
+                    <p>{estado.mensagem}</p>
+                    <button type="button" className={styles.button} onClick={() => setRecarregar((valor) => valor + 1)}>
+                        Tentar novamente
+                    </button>
+                </div>
+            )}
+
+            {estado.tipo === "pronto" && (
+                <>
+                    <div className={styles.listInfo}>
+                        <span>
+                            {estado.pagina.totalItems} GMUD{estado.pagina.totalItems !== 1 ? "s" : ""}
+                        </span>
+                    </div>
+
+                    {estado.pagina.items.length === 0 ? (
+                        <div className={styles.empty}>
+                            <ClipboardList size={24} aria-hidden="true" />
+                            <p>{temFiltro ? "Nenhuma GMUD com esses filtros." : "Nenhuma GMUD registrada ainda."}</p>
+                        </div>
+                    ) : (
+                        <div className={styles.list}>
+                            {estado.pagina.items.map((gmud) => (
+                                <Link key={gmud.id} to={`/gmuds/${gmud.id}`} className={styles.card}>
+                                    <div className={styles.cardTop}>
+                                        <span className={styles.code}>{gmud.codigo ?? "Sem código"}</span>
+                                        <h2>{gmud.titulo || "Sem título"}</h2>
+                                    </div>
+
+                                    <div className={styles.metadata}>
+                                        <GmudBadges
+                                            status={gmud.status}
+                                            tipo={gmud.tipo}
+                                            risco={gmud.risco}
+                                            prioridade={gmud.prioridade}
+                                            aprovacaoPendente={gmud.aprovacaoPendente}
+                                        />
+                                        {gmud.impactaClientes && (
+                                            <span>
+                                                <Users size={13} aria-hidden="true" />
+                                                {gmud.quantidadeClientes ?? "?"} clientes
+                                            </span>
+                                        )}
+                                        {gmud.quantidadeOcorrencias > 0 && (
+                                            <span>
+                                                <AlertCircle size={13} aria-hidden="true" />
+                                                {gmud.quantidadeOcorrencias} ocorrência{gmud.quantidadeOcorrencias !== 1 ? "s" : ""}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className={styles.metadata}>
+                                        <span>
+                                            <CalendarClock size={13} aria-hidden="true" />
+                                            {gmud.inicioPrevisto ? formatarDataHora(gmud.inicioPrevisto) : "Janela não definida"}
+                                        </span>
+                                        <span>
+                                            <UserRound size={13} aria-hidden="true" />
+                                            {gmud.solicitante.nome}
+                                            {gmud.responsavelTecnico && ` · técnico: ${gmud.responsavelTecnico.nome}`}
+                                        </span>
+                                        {gmud.setores.length > 0 && (
+                                            <span>Setores: {gmud.setores.map((s) => s.nome).join(", ")}</span>
+                                        )}
+                                    </div>
+                                </Link>
+                            ))}
+                        </div>
+                    )}
+
+                    {estado.pagina.totalPages > 1 && (
+                        <div className={styles.pagination}>
+                            <button
+                                type="button"
+                                className={styles.button}
+                                disabled={page <= 1}
+                                onClick={() => alterar({ page: String(page - 1) })}
+                            >
+                                Anterior
+                            </button>
+                            <span>Página {page} de {estado.pagina.totalPages}</span>
+                            <button
+                                type="button"
+                                className={styles.button}
+                                disabled={page >= estado.pagina.totalPages}
+                                onClick={() => alterar({ page: String(page + 1) })}
+                            >
+                                Próxima
+                            </button>
+                        </div>
+                    )}
+                </>
+            )}
+        </div>
+    );
+}

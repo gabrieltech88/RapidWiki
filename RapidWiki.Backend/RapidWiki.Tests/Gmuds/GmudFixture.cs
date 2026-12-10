@@ -5,8 +5,8 @@ using RapidWiki.Domain.Gmuds;
 namespace RapidWiki.Tests.Gmuds;
 
 /// <summary>
-/// Dados fictícios de uma GMUD que passa em todas as regras de envio.
-/// Cada teste parte dela e altera só o que quer provar.
+/// Dados fictícios de uma GMUD que passa em todas as regras de envio, e os usuários que agem nela.
+/// Cada teste parte daqui e altera só o que quer provar.
 /// </summary>
 internal static class GmudFixture
 {
@@ -14,21 +14,42 @@ internal static class GmudFixture
     public static readonly Guid ResponsavelTecnico = Guid.Parse("22222222-2222-4222-8222-222222222222");
     public static readonly Guid ValidadorA = Guid.Parse("33333333-3333-4333-8333-333333333333");
     public static readonly Guid ValidadorB = Guid.Parse("44444444-4444-4444-8444-444444444444");
-    public static readonly Guid Aprovador = Guid.Parse("55555555-5555-4555-8555-555555555555");
-    public static readonly Guid OutroAprovador = Guid.Parse("66666666-6666-4666-8666-666666666666");
+    public static readonly Guid Gerente = Guid.Parse("55555555-5555-4555-8555-555555555555");
+    public static readonly Guid UsuarioComum = Guid.Parse("66666666-6666-4666-8666-666666666666");
     public static readonly Guid DepartamentoA = Guid.Parse("77777777-7777-4777-8777-777777777777");
     public static readonly Guid DepartamentoB = Guid.Parse("88888888-8888-4888-8888-888888888888");
+
+    /// <summary>Editor vinculado ao setor A: o solicitante não valida a própria GMUD mesmo assim.</summary>
+    public static readonly AtorGmud AtorSolicitante = Ator(Solicitante, gestor: true, gerente: false, DepartamentoA);
+
+    /// <summary>Usuário comum vinculado ao setor A.</summary>
+    public static readonly AtorGmud AtorTecnico = Ator(ResponsavelTecnico, gestor: false, gerente: false, DepartamentoA);
+
+    public static readonly AtorGmud AtorValidadorA = Ator(ValidadorA, gestor: true, gerente: false, DepartamentoA);
+    public static readonly AtorGmud AtorValidadorB = Ator(ValidadorB, gestor: true, gerente: false, DepartamentoB);
+
+    /// <summary>Gerente marcado no cadastro, sem setor impactado.</summary>
+    public static readonly AtorGmud AtorGerente = Ator(Gerente, gestor: true, gerente: true);
+
+    /// <summary>Perfil User vinculado ao setor A: não valida.</summary>
+    public static readonly AtorGmud AtorComum = Ator(UsuarioComum, gestor: false, gerente: false, DepartamentoA);
 
     public const string Codigo = "GMUD-2026-0001";
 
     public static readonly DateTime Inicio = new(2026, 12, 20, 2, 0, 0, DateTimeKind.Utc);
 
+    public static AtorGmud Ator(Guid id, bool gestor, bool gerente, params Guid[] departamentos) =>
+        new(id, gestor, gerente, departamentos.ToHashSet());
+
     public static DadosGmud DadosValidos() => new(
         Titulo: "Troca do roteador do site Centro",
         Tipo: TipoGmud.Normal,
+        Prioridade: PrioridadeGmud.Alta,
         OQueSeraFeito: "Substituir o roteador de borda do site Centro.",
         Justificativa: "Equipamento sem suporte do fabricante.",
-        EquipamentosAfetados: "Roteador de borda do site Centro",
+        RiscoNaoImplementacao: "Falha sem reposição deixa o site Centro sem acesso.",
+        ProtocolosIxc: ["123456"],
+        AmbientesAfetados: ["INFRAESTRUTURA - POP"],
         HaveraIndisponibilidade: true,
         DuracaoIndisponibilidadeMinutos: 30,
         ImpactaClientes: true,
@@ -47,7 +68,7 @@ internal static class GmudFixture
         ResponsavelTecnicoId: ResponsavelTecnico,
         Setores:
         [
-            new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem acesso ao sistema durante a troca.", ValidadorA)
+            new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem acesso ao sistema durante a troca.")
         ],
         PassosExecucao:
         [
@@ -63,6 +84,18 @@ internal static class GmudFixture
             new DadosComunicacao("Clientes do site Centro", "Central de atendimento", CanalComunicacao.Email, MomentoComunicacao.Antes)
         ]);
 
+    /// <summary>Setores A e B, cada um validado por um Editor diferente.</summary>
+    public static DadosGmud DadosDoisSetores() => DadosValidos() with
+    {
+        Setores =
+        [
+            new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema"),
+            new DadosSetorImpactado(DepartamentoB, TipoImpacto.Degradado, "Lentidão")
+        ]
+    };
+
+    public static DadosGmud DadosEmergencial() => DadosValidos() with { Tipo = TipoGmud.Emergencial };
+
     public static Gmud Nova(DadosGmud? dados = null) => new(Solicitante, dados ?? DadosValidos());
 
     public static Gmud Enviada(DadosGmud? dados = null)
@@ -76,49 +109,80 @@ internal static class GmudFixture
     {
         var gmud = Enviada(dados);
         TodosDeAcordo(gmud);
-        gmud.Aprovar(Aprovador, null);
         return gmud;
     }
+
+    /// <summary>Quem responde por cada setor do fixture.</summary>
+    public static AtorGmud ValidadorDo(GmudSetorImpactado setor) =>
+        setor.DepartamentoId == DepartamentoA ? AtorValidadorA : AtorValidadorB;
 
     public static void TodosDeAcordo(Gmud gmud)
     {
-        foreach (var setor in gmud.Setores)
+        foreach (var setor in gmud.Setores.ToList())
         {
-            gmud.RegistrarValidacao(setor.ValidadorId!.Value, setor.Id, StatusValidacao.DeAcordo, null);
+            gmud.RegistrarValidacao(ValidadorDo(setor), setor.Id, StatusValidacao.DeAcordo, null);
         }
-    }
-
-    public static Gmud Concluida(DadosGmud? dados = null)
-    {
-        var gmud = ProntaParaConcluir(dados);
-        gmud.Concluir(ResponsavelTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
-        return gmud;
     }
 
     public static Gmud EmExecucao(DadosGmud? dados = null)
     {
         var gmud = Aprovada(dados);
-        gmud.IniciarExecucao(ResponsavelTecnico, Codigo);
+        gmud.IniciarExecucao(AtorTecnico, Codigo);
+        return gmud;
+    }
+
+    /// <summary>
+    /// Emergencial iniciada direto do rascunho, sem validação prévia.
+    /// </summary>
+    public static Gmud EmergencialEmExecucao(DadosGmud? dados = null)
+    {
+        var gmud = Nova(dados ?? DadosEmergencial());
+        gmud.IniciarExecucao(AtorTecnico, Codigo);
         return gmud;
     }
 
     /// <summary>
     /// Em execução com passos feitos e comunicações enviadas.
     /// </summary>
-    public static Gmud ProntaParaConcluir(DadosGmud? dados = null)
-    {
-        var gmud = EmExecucao(dados);
+    public static Gmud ProntaParaEncerrar(DadosGmud? dados = null) => Preparar(EmExecucao(dados));
 
+    public static Gmud Preparar(Gmud gmud)
+    {
         foreach (var passo in gmud.PassosExecucao)
         {
-            gmud.RegistrarStatusPasso(ResponsavelTecnico, passo.Id, StatusPassoGmud.Feito);
+            gmud.RegistrarStatusPasso(AtorTecnico, passo.Id, StatusPassoGmud.Feito);
         }
 
         foreach (var comunicacao in gmud.Comunicacoes)
         {
-            gmud.RegistrarEnvioComunicacao(ResponsavelTecnico, comunicacao.Id, true);
+            gmud.RegistrarEnvioComunicacao(AtorTecnico, comunicacao.Id, true);
         }
 
+        return gmud;
+    }
+
+    public static void Encerrar(Gmud gmud) =>
+        gmud.EncerrarExecucao(AtorTecnico, DateTime.UtcNow.AddMinutes(1), ResultadoGmud.Sucesso, null);
+
+    public static Gmud EmValidacaoExecucao(DadosGmud? dados = null)
+    {
+        var gmud = ProntaParaEncerrar(dados);
+        Encerrar(gmud);
+        return gmud;
+    }
+
+    public static void TodosAvaliam(Gmud gmud)
+    {
+        foreach (var setor in gmud.Setores.ToList())
+        {
+            gmud.RegistrarAvaliacao(ValidadorDo(setor), setor.Id, StatusAvaliacao.SemRessalvas, "Setor operando normalmente.");
+        }
+    }
+
+    public static Gmud Concluida(DadosGmud? dados = null)
+    {
+        var gmud = EmValidacaoExecucao(dados);
+        TodosAvaliam(gmud);
         return gmud;
     }
 

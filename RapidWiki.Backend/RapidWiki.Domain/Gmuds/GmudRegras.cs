@@ -4,8 +4,8 @@ using RapidWiki.Domain.Enums;
 namespace RapidWiki.Domain.Gmuds;
 
 /// <summary>
-/// Regras de validação da GMUD, uma função por regra. Os códigos E (envio), A (aprovação) e F (encerramento)
-/// aparecem no painel de validação e no guia docs/gmud.md.
+/// Regras da GMUD, uma função por regra. Os códigos E (envio), V (validação dos setores), A (aprovação da emergencial),
+/// F (encerramento da execução) e C (conclusão) aparecem no painel de regras e no guia docs/gmud.md.
 /// </summary>
 public static class GmudRegras
 {
@@ -19,7 +19,7 @@ public static class GmudRegras
         E06Backup(gmud),
         E07PassosDeExecucao(gmud),
         E08Rollback(gmud),
-        E09Pessoas(gmud),
+        E09ResponsavelTecnico(gmud),
         E10Comunicacoes(gmud)
     ];
 
@@ -30,9 +30,15 @@ public static class GmudRegras
         F03ComunicacoesEnviadas(gmud)
     ];
 
-    public static IReadOnlyList<RegraResultado> Aprovacao(Gmud gmud) =>
+    public static IReadOnlyList<RegraResultado> Validacao(Gmud gmud) =>
     [
-        A03ValidadoresDeAcordo(gmud)
+        V01SetoresDeAcordo(gmud)
+    ];
+
+    public static IReadOnlyList<RegraResultado> Conclusao(Gmud gmud) =>
+    [
+        C01SetoresAvaliaram(gmud),
+        C02AprovacaoEmergencial(gmud)
     ];
 
     public static RegraResultado E01CamposObrigatorios(Gmud gmud)
@@ -43,7 +49,8 @@ public static class GmudRegras
         if (Vazio(gmud.Titulo)) faltando.Add("título");
         if (Vazio(gmud.OQueSeraFeito)) faltando.Add("o que será feito");
         if (Vazio(gmud.Justificativa)) faltando.Add("justificativa");
-        if (Vazio(gmud.EquipamentosAfetados)) faltando.Add("equipamentos e sistemas afetados");
+        if (Vazio(gmud.RiscoNaoImplementacao)) faltando.Add("risco da não implementação");
+        if (gmud.AmbientesAfetados.Count == 0) faltando.Add("ambiente afetado");
 
         return faltando.Count == 0
             ? Ok("E01", EtapaRegra.Envio, descricao)
@@ -222,30 +229,13 @@ public static class GmudRegras
             : Ok("E08", EtapaRegra.Envio, descricao);
     }
 
-    public static RegraResultado E09Pessoas(Gmud gmud)
+    public static RegraResultado E09ResponsavelTecnico(Gmud gmud)
     {
-        const string descricao = "Responsável técnico e um validador por setor, diferente do responsável técnico";
-        var problemas = new List<string>();
+        const string descricao = "Responsável técnico definido";
 
-        if (gmud.ResponsavelTecnicoId is null)
-        {
-            problemas.Add("defina o responsável técnico");
-        }
-
-        if (gmud.Setores.Any(s => s.ValidadorId is null))
-        {
-            problemas.Add("defina o validador de cada setor impactado");
-        }
-
-        if (gmud.ResponsavelTecnicoId is not null
-            && gmud.Setores.Any(s => s.ValidadorId == gmud.ResponsavelTecnicoId))
-        {
-            problemas.Add("o responsável técnico não pode ser validador");
-        }
-
-        return problemas.Count == 0
-            ? Ok("E09", EtapaRegra.Envio, descricao)
-            : Erro("E09", EtapaRegra.Envio, descricao, Frase(problemas));
+        return gmud.ResponsavelTecnicoId is null
+            ? Erro("E09", EtapaRegra.Envio, descricao, "Defina o responsável técnico.")
+            : Ok("E09", EtapaRegra.Envio, descricao);
     }
 
     public static RegraResultado E10Comunicacoes(Gmud gmud)
@@ -267,39 +257,24 @@ public static class GmudRegras
             : Ok("E10", EtapaRegra.Envio, descricao);
     }
 
-    public static RegraResultado A01AprovadorDiferenteDoSolicitante(Gmud gmud, Guid aprovadorId)
+    public static RegraResultado V01SetoresDeAcordo(Gmud gmud)
     {
-        const string descricao = "Solicitante não decide a própria GMUD";
-
-        return aprovadorId == gmud.SolicitanteId
-            ? Erro("A01", EtapaRegra.Aprovacao, descricao, "O solicitante não pode aprovar, devolver ou reprovar a própria GMUD.")
-            : Ok("A01", EtapaRegra.Aprovacao, descricao);
-    }
-
-    public static RegraResultado A02ParecerObrigatorio(string? parecer)
-    {
-        const string descricao = "Parecer obrigatório ao devolver ou reprovar";
-
-        return Vazio(parecer)
-            ? Erro("A02", EtapaRegra.Aprovacao, descricao, "Escreva o parecer explicando a decisão.")
-            : Ok("A02", EtapaRegra.Aprovacao, descricao);
-    }
-
-    public static RegraResultado A03ValidadoresDeAcordo(Gmud gmud)
-    {
-        const string descricao = "Todos os validadores De acordo antes da aprovação";
+        const string descricao = "Todos os setores impactados De acordo";
         var total = gmud.Setores.Count;
         var deAcordo = gmud.Setores.Count(s => s.StatusValidacao == StatusValidacao.DeAcordo);
 
-        if (gmud.Setores.Any(s => s.StatusValidacao == StatusValidacao.NaoDeAcordo))
-        {
-            return Erro("A03", EtapaRegra.Aprovacao, descricao,
-                "Há validador Não de acordo. Leia o motivo e devolva a GMUD para ajuste.");
-        }
-
         return deAcordo == total
-            ? Ok("A03", EtapaRegra.Aprovacao, descricao)
-            : Erro("A03", EtapaRegra.Aprovacao, descricao, $"{deAcordo} de {total} validadores De acordo. Aguarde os demais.");
+            ? Ok("V01", EtapaRegra.Validacao, descricao)
+            : Erro("V01", EtapaRegra.Validacao, descricao, $"{deAcordo} de {total} setores De acordo. Aguarde os demais.");
+    }
+
+    public static RegraResultado A01AprovadorDiferenteDoSolicitante(Gmud gmud, Guid aprovadorId)
+    {
+        const string descricao = "Solicitante não aprova a própria GMUD emergencial";
+
+        return aprovadorId == gmud.SolicitanteId
+            ? Erro("A01", EtapaRegra.Aprovacao, descricao, "O solicitante não pode aprovar a própria GMUD.")
+            : Ok("A01", EtapaRegra.Aprovacao, descricao);
     }
 
     public static RegraResultado F01DadosDoEncerramento(Gmud gmud)
@@ -358,6 +333,31 @@ public static class GmudRegras
         return previstas.Any(c => !c.Enviada)
             ? Alerta("F03", EtapaRegra.Encerramento, descricao, "Há comunicações previstas ainda não marcadas como enviadas.")
             : Ok("F03", EtapaRegra.Encerramento, descricao);
+    }
+
+    public static RegraResultado C01SetoresAvaliaram(Gmud gmud)
+    {
+        const string descricao = "Todos os setores impactados comentaram a execução";
+        var total = gmud.Setores.Count;
+        var avaliados = gmud.Setores.Count(s => s.StatusAvaliacao != StatusAvaliacao.Pendente);
+
+        return avaliados == total
+            ? Ok("C01", EtapaRegra.Conclusao, descricao)
+            : Erro("C01", EtapaRegra.Conclusao, descricao, $"{avaliados} de {total} setores comentaram a execução.");
+    }
+
+    public static RegraResultado C02AprovacaoEmergencial(Gmud gmud)
+    {
+        const string descricao = "GMUD emergencial aprovada por um gerente";
+
+        if (gmud.Tipo != TipoGmud.Emergencial)
+        {
+            return NaoAplicavel("C02", EtapaRegra.Conclusao, descricao);
+        }
+
+        return gmud.AprovadorId is null
+            ? Erro("C02", EtapaRegra.Conclusao, descricao, "Aguardando a aprovação posterior de um gerente.")
+            : Ok("C02", EtapaRegra.Conclusao, descricao);
     }
 
     private static bool PassoIncompleto(GmudPasso passo) => Vazio(passo.Descricao) || Vazio(passo.Responsavel);

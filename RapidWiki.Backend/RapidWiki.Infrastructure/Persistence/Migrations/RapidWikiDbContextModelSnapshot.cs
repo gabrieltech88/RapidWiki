@@ -333,6 +333,10 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.PrimitiveCollection<string>("AmbientesAfetados")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<DateTime?>("AprovadoEm")
                         .HasColumnType("datetime(6)");
 
@@ -369,10 +373,6 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.Property<int?>("DuracaoIndisponibilidadeMinutos")
                         .HasColumnType("int");
-
-                    b.Property<string>("EquipamentosAfetados")
-                        .IsRequired()
-                        .HasColumnType("longtext");
 
                     b.Property<DateTime?>("FimPrevisto")
                         .HasColumnType("datetime(6)");
@@ -420,6 +420,13 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<bool>("PrecisaBackup")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<int>("Prioridade")
+                        .HasColumnType("int");
+
+                    b.PrimitiveCollection<string>("ProtocolosIxc")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<int?>("QuantidadeClientes")
                         .HasColumnType("int");
 
@@ -431,6 +438,10 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.Property<int>("Risco")
                         .HasColumnType("int");
+
+                    b.Property<string>("RiscoNaoImplementacao")
+                        .IsRequired()
+                        .HasColumnType("longtext");
 
                     b.Property<Guid>("SolicitanteId")
                         .HasColumnType("char(36)");
@@ -633,6 +644,15 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<DateTime?>("AvaliadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("AvaliadorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ComentarioAvaliacao")
+                        .HasColumnType("longtext");
+
                     b.Property<Guid>("DepartamentoId")
                         .HasColumnType("char(36)");
 
@@ -645,6 +665,9 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.Property<string>("ObservacaoValidacao")
                         .HasColumnType("longtext");
+
+                    b.Property<int>("StatusAvaliacao")
+                        .HasColumnType("int");
 
                     b.Property<int>("StatusValidacao")
                         .HasColumnType("int");
@@ -659,6 +682,8 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("char(36)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvaliadorId");
 
                     b.HasIndex("DepartamentoId");
 
@@ -758,6 +783,9 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("char(36)");
 
                     b.Property<bool>("DeveAlterarSenha")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Gerente")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Nome")
@@ -994,6 +1022,11 @@ namespace RapidWiki.Infrastructure.Migrations
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudSetorImpactado", b =>
                 {
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Avaliador")
+                        .WithMany()
+                        .HasForeignKey("AvaliadorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("RapidWiki.Domain.Entities.Departamento", "Departamento")
                         .WithMany()
                         .HasForeignKey("DepartamentoId")
@@ -1010,6 +1043,8 @@ namespace RapidWiki.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ValidadorId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Avaliador");
 
                     b.Navigation("Departamento");
 

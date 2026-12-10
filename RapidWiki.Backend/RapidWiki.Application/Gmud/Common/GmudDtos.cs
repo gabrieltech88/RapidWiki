@@ -10,6 +10,7 @@ public record GmudListItemDto
     public string? Codigo { get; init; }
     required public string Titulo { get; init; }
     required public TipoGmud Tipo { get; init; }
+    required public PrioridadeGmud Prioridade { get; init; }
     required public StatusGmud Status { get; init; }
     required public NivelRisco Risco { get; init; }
     public DateTime? InicioPrevisto { get; init; }
@@ -30,12 +31,15 @@ public record GmudDetalheDto
     public string? Codigo { get; init; }
     required public string Titulo { get; init; }
     required public TipoGmud Tipo { get; init; }
+    required public PrioridadeGmud Prioridade { get; init; }
     required public StatusGmud Status { get; init; }
     required public UsuarioResumoDto Solicitante { get; init; }
 
     required public string OQueSeraFeito { get; init; }
     required public string Justificativa { get; init; }
-    required public string EquipamentosAfetados { get; init; }
+    required public string RiscoNaoImplementacao { get; init; }
+    required public IReadOnlyList<string> ProtocolosIxc { get; init; }
+    required public IReadOnlyList<string> AmbientesAfetados { get; init; }
 
     required public bool HaveraIndisponibilidade { get; init; }
     public int? DuracaoIndisponibilidadeMinutos { get; init; }
@@ -85,8 +89,9 @@ public record GmudDetalheDto
     required public IReadOnlyList<GmudOcorrenciaDto> Ocorrencias { get; init; }
 
     required public IReadOnlyList<GmudRegraDto> RegrasEnvio { get; init; }
-    required public IReadOnlyList<GmudRegraDto> RegrasAprovacao { get; init; }
+    required public IReadOnlyList<GmudRegraDto> RegrasValidacao { get; init; }
     required public IReadOnlyList<GmudRegraDto> RegrasEncerramento { get; init; }
+    required public IReadOnlyList<GmudRegraDto> RegrasConclusao { get; init; }
     required public GmudAcoes Acoes { get; init; }
 }
 
@@ -98,7 +103,11 @@ public record GmudSetorDto(
     UsuarioResumoDto? Validador,
     StatusValidacao StatusValidacao,
     string? ObservacaoValidacao,
-    DateTime? ValidadoEm);
+    DateTime? ValidadoEm,
+    UsuarioResumoDto? Avaliador,
+    StatusAvaliacao StatusAvaliacao,
+    string? ComentarioAvaliacao,
+    DateTime? AvaliadoEm);
 
 public record GmudPassoDto(
     Guid Id,

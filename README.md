@@ -6,7 +6,7 @@ A RapidWiki é a wiki interna da Rapid Fibra para reunir conhecimento de trabalh
 - Edite conteúdo com formatação, imagens e tabelas. Salve rascunhos de revisões sem substituir a versão publicada.
 - Envie, liste e baixe arquivos associados a departamentos.
 - Gerencie usuários, perfis de acesso e departamentos no painel administrativo.
-- Registre e acompanhe mudanças (GMUD) com setores impactados, plano, rollback, aprovação, execução e encerramento. Veja [GMUD](docs/gmud.md).
+- Registre e acompanhe mudanças (GMUD) com setores impactados, ambientes afetados, protocolos IXC, plano, rollback, validação dos setores antes e depois da execução, aprovação de gerente na emergencial e ocorrências após a conclusão. Veja [GMUD](docs/gmud.md).
 
 ## Stack e arquitetura
 

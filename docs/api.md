@@ -23,11 +23,11 @@ Prefixo `/app/v1/auth`. Todas estas rotas exigem `Admin`.
 | Método e sufixo | Entrada | Sucesso |
 | --- | --- | --- |
 | `GET /get_users` | Query `page` (padrão 1), `search` opcional por nome | `200`, página de usuários |
-| `POST /create_user` | `{nome, email, password, departamentoIds, role}` | `201`, `{id}` |
-| `PUT /update_user` | `{id, nome, email, departamentosIds, role}` | `200`, GUID do usuário como string |
+| `POST /create_user` | `{nome, email, password, departamentoIds, role, gerente}` | `201`, `{id}` |
+| `PUT /update_user` | `{id, nome, email, departamentosIds, role, gerente}` | `200`, GUID do usuário como string |
 | `PUT /update_user_status` | `{id, ativo}` | `204` |
 
-O item de usuário contém `id`, `nome`, `email`, `role`, `ativo` e `departamentos`, com `{id, nome}` em cada vínculo. A criação usa `departamentoIds` (array de GUIDs, vazio por padrão). A atualização usa `departamentosIds` (array de GUIDs com pelo menos um departamento).
+O item de usuário contém `id`, `nome`, `email`, `role`, `ativo`, `gerente` e `departamentos`, com `{id, nome}` em cada vínculo. `gerente` (booleano, `false` quando omitido) marca quem aprova GMUD emergencial. A criação usa `departamentoIds` (array de GUIDs, vazio por padrão). A atualização usa `departamentosIds` (array de GUIDs com pelo menos um departamento).
 
 ## Departamentos
 
@@ -92,26 +92,26 @@ Uploads vazios, grandes demais ou de tipo não aceito retornam `400` quando cheg
 
 ## GMUD
 
-Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud.md). **Gestor** indica `Admin` ou `Editor`. Nas rotas abertas a qualquer sessão, o domínio confere o vínculo do usuário com a GMUD (solicitante, responsável técnico ou validador) e responde `403` quando ele não confere.
+Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud.md). **Gestor** indica `Admin` ou `Editor`. **Validador do setor** é um gestor vinculado ao departamento impactado que não seja o solicitante nem o responsável técnico. Nas rotas abertas a qualquer sessão, o domínio confere o perfil, os departamentos e a marca de gerente do usuário e o vínculo com a GMUD, e responde `403` quando não conferem.
 
 | Método e sufixo | Acesso | Entrada | Sucesso |
 | --- | --- | --- | --- |
 | `GET /get_gmuds` | Sessão | Query `page`, `search` (código ou título), `status`, `tipo`, `departamentoId` (setor impactado), `de` e `ate` | `200`, página de GMUDs |
 | `GET /get_gmud_by_id/{id}` | Sessão | GUID na rota | `200`, detalhe com regras e ações do usuário |
 | `GET /get_usuarios` | Gestor | — | `200`, lista de `{id, nome}` dos usuários ativos |
+| `GET /get_ambientes` | Sessão | — | `200`, lista fixa de ambientes afetados (texto) |
 | `POST /create_gmud` | Gestor | Formulário da GMUD e `gmudOrigemId` opcional (GMUD concluída corrigida por esta) | `201`, GUID da GMUD como string |
 | `PUT /update_gmud` | Gestor (solicitante) | Formulário da GMUD mais `id` | `200`, GUID da GMUD como string |
 | `DELETE /delete_gmud/{id}` | Gestor (solicitante) | GUID na rota | `204`; somente rascunho nunca enviado |
 | `POST /{id}/enviar` | Gestor (solicitante) | — | `204` |
-| `PUT /{id}/setores/{setorId}/validacao` | Sessão (validador do setor) | `{status, observacao}`: `DeAcordo` ou `NaoDeAcordo`; observação obrigatória em `NaoDeAcordo`. Aceito enquanto a GMUD aguarda aprovação ou, na emergencial, até a aprovação posterior | `204` |
-| `POST /{id}/aprovar` | Gestor | `{parecer}` opcional | `204`; exige todos os validadores De acordo; também registra a aprovação posterior da emergencial |
-| `POST /{id}/devolver` | Gestor | `{parecer}` obrigatório | `204` |
-| `POST /{id}/reprovar` | Gestor | `{parecer}` obrigatório | `204` |
+| `PUT /{id}/setores/{setorId}/validacao` | Sessão (validador do setor) | `{status, observacao}`: `DeAcordo` ou `NaoDeAcordo`; observação obrigatória em `NaoDeAcordo`. Aceito em `EmValidacao`. O último De acordo aprova a GMUD; Não de acordo a devolve para rascunho | `204` |
 | `POST /{id}/cancelar` | Gestor (solicitante) | `{motivo}` obrigatório | `204` |
-| `POST /{id}/iniciar_execucao` | Sessão (responsável técnico ou validador da GMUD) | — | `204` |
-| `PUT /{id}/passos/{passoId}` | Sessão (responsável técnico ou validador da GMUD) | `{status}`: `Pendente`, `Feito`, `Pulado` ou `Falhou` | `204` |
-| `PUT /{id}/comunicacoes/{comunicacaoId}` | Sessão (solicitante, responsável técnico ou validador da GMUD) | `{enviada}` | `204` |
-| `POST /{id}/concluir` | Sessão (responsável técnico ou validador da GMUD) | `{fimReal, resultado, observacoes}`: `Sucesso`, `SucessoComRessalvas` ou `Revertida` | `204` |
+| `POST /{id}/iniciar_execucao` | Sessão (responsável técnico ou validador de setor impactado) | — | `204` |
+| `PUT /{id}/passos/{passoId}` | Sessão (responsável técnico ou validador de setor impactado) | `{status}`: `Pendente`, `Feito`, `Pulado` ou `Falhou` | `204` |
+| `PUT /{id}/comunicacoes/{comunicacaoId}` | Sessão (solicitante, responsável técnico ou validador de setor impactado) | `{enviada}` | `204` |
+| `POST /{id}/encerrar_execucao` | Sessão (responsável técnico ou validador de setor impactado) | `{fimReal, resultado, observacoes}`: `Sucesso`, `SucessoComRessalvas` ou `Revertida` | `204`; a GMUD vai para `ValidacaoExecucao` |
+| `PUT /{id}/setores/{setorId}/avaliacao` | Sessão (validador do setor) | `{status, comentario}`: `SemRessalvas` ou `ComRessalvas`; comentário obrigatório. Aceito em `ValidacaoExecucao`. O último comentário conclui a GMUD (na emergencial, se o gerente já aprovou) | `204` |
+| `POST /{id}/aprovar` | Sessão (usuário marcado como gerente, exceto o solicitante) | `{parecer}` opcional | `204`; só GMUD emergencial em execução ou em validação da execução. Conclui a GMUD se todos os setores já comentaram |
 | `POST /{id}/ocorrencias` | Sessão | `{tipo, descricao, departamentoId}`: `Problema`, `ImpactoAcimaDoPrevisto` ou `Outro`; setor opcional. Até 10 dias após a conclusão | `201`, GUID da ocorrência como string |
 
 - A seleção de setores no formulário usa `GET /app/v1/departamento/get_departamentos_para_procedimento`, que devolve todos os departamentos para gestores.
@@ -124,9 +124,12 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 {
   "titulo": "Troca do roteador do site Centro",
   "tipo": "Normal",
+  "prioridade": "Alta",
   "oQueSeraFeito": "Substituir o roteador de borda.",
   "justificativa": "Equipamento sem suporte do fabricante.",
-  "equipamentosAfetados": "Roteador de borda do site Centro",
+  "riscoNaoImplementacao": "Uma falha sem suporte deixa o site Centro fora do ar.",
+  "protocolosIxc": ["123456"],
+  "ambientesAfetados": ["INFRAESTRUTURA - POP", "SISTEMA - IXC"],
   "haveraIndisponibilidade": true,
   "duracaoIndisponibilidadeMinutos": 30,
   "impactaClientes": true,
@@ -144,7 +147,7 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
   "tempoRollbackMinutos": 30,
   "responsavelTecnicoId": "44444444-4444-4444-8444-444444444444",
   "setores": [
-    {"departamentoId": "22222222-2222-4222-8222-222222222222", "tipoImpacto": "Indisponivel", "descricao": "Sem acesso durante a troca.", "validadorId": "55555555-5555-4555-8555-555555555555"}
+    {"departamentoId": "22222222-2222-4222-8222-222222222222", "tipoImpacto": "Indisponivel", "descricao": "Sem acesso durante a troca."}
   ],
   "passosExecucao": [{"descricao": "Salvar a configuração atual", "responsavel": "Equipe de redes"}],
   "passosRollback": [{"descricao": "Reinstalar o roteador antigo", "responsavel": "Equipe de campo"}],
@@ -152,11 +155,11 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 }
 ```
 
-Valores aceitos: `tipo` `Normal` ou `Emergencial`; `risco` `Baixo`, `Medio` ou `Alto`; `tipoImpacto` `Indisponivel`, `Degradado` ou `SemImpacto`; `canal` `Email`, `Telefone`, `WhatsApp` ou `Chamado`; `momento` `Antes`, `Inicio`, `Fim` ou `Rollback`. Só o título é obrigatório para salvar o rascunho; as demais exigências são as regras de envio. A criação e a edição recusam com `400` departamentos inexistentes e responsável técnico ou validadores que não sejam usuários ativos.
+Valores aceitos: `tipo` `Normal` ou `Emergencial`; `prioridade` `Baixa`, `Media`, `Alta` ou `Critica`; `ambientesAfetados` só textos de `GET /get_ambientes` (repetidos são ignorados e a ordem segue a lista); `protocolosIxc` com até 50 caracteres cada (vazios e repetidos são ignorados); `risco` `Baixo`, `Medio` ou `Alto`; `tipoImpacto` `Indisponivel`, `Degradado` ou `SemImpacto`; `canal` `Email`, `Telefone`, `WhatsApp` ou `Chamado`; `momento` `Antes`, `Inicio`, `Fim` ou `Rollback`. Só o título é obrigatório para salvar o rascunho; as demais exigências são as regras de envio. A criação e a edição recusam com `400` ambientes fora da lista, departamentos inexistentes e responsável técnico que não seja usuário ativo. Não há validador no formulário.
 
 ### Detalhe
 
-O detalhe traz todos os campos do formulário, com `solicitante`, `responsavelTecnico`, `aprovador` e `validador` como `{id, nome}` e os setores com `departamento` `{id, nome}`. Inclui também:
+O detalhe traz todos os campos do formulário, com `solicitante`, `responsavelTecnico`, `aprovador` (gerente da emergencial), `validador` e `avaliador` como `{id, nome}` e os setores com `departamento` `{id, nome}`. Inclui também:
 
 | Campo | Conteúdo |
 | --- | --- |
@@ -164,21 +167,23 @@ O detalhe traz todos os campos do formulário, com `solicitante`, `responsavelTe
 | `gmudOrigem`, `correcoes[]` | `{id, codigo, titulo, status}` da GMUD corrigida e das GMUDs de correção |
 | `inicioReal`, `fimReal`, `resultado`, `observacoesEncerramento`, `concluidaEm`, `ocorrenciasAte` | Encerramento e fim do prazo para ocorrências |
 | `ocorrencias[]` | `id`, `tipo`, `descricao`, `departamento` (`{id, nome}` ou `null`), `registradaPor`, `registradaEm` |
-| `setores[]` | `id`, `departamento`, `tipoImpacto`, `descricao`, `validador`, `statusValidacao` (`Pendente`, `DeAcordo` ou `NaoDeAcordo`), `observacaoValidacao`, `validadoEm` |
+| `setores[]` | `id`, `departamento`, `tipoImpacto`, `descricao`, `validador`, `statusValidacao` (`Pendente`, `DeAcordo` ou `NaoDeAcordo`), `observacaoValidacao`, `validadoEm`, `avaliador`, `statusAvaliacao` (`Pendente`, `SemRessalvas` ou `ComRessalvas`), `comentarioAvaliacao`, `avaliadoEm`. Validador e avaliador são quem registrou |
 | `passosExecucao[]`, `passosRollback[]` | `id`, `ordem`, `descricao`, `responsavel`, `status`, `executadoEm`, `executadoPor` |
 | `comunicacoes[]` | `id`, `ordem`, `parte`, `contato`, `canal`, `momento`, `enviada`, `enviadaEm`, `enviadaPor` |
-| `historico[]` | `id`, `acao`, `papel` (`Solicitante`, `Aprovador`, `ResponsavelTecnico` ou `Validador`), `statusAnterior`, `statusNovo`, `comentario`, `data`, `usuario` |
-| `regrasEnvio[]`, `regrasAprovacao[]`, `regrasEncerramento[]` | `{codigo, etapa, descricao, situacao, mensagem}`; `situacao` é `Ok`, `Erro`, `Alerta` ou `NaoAplicavel`. As de aprovação (A03) vêm enquanto a GMUD aguarda aprovação ou tem aprovação pendente; as de encerramento, em execução ou concluída |
-| `acoes` | `podeEditar`, `podeExcluir`, `podeEnviar`, `podeAprovar`, `podeDevolverOuReprovar`, `podeCancelar`, `podeIniciarExecucao`, `podeRegistrarPassos`, `podeRegistrarComunicacoes`, `setoresParaValidar` (IDs), `podeConcluir`, `podeRegistrarOcorrencia` e `podeCriarCorrecao`, calculados para o usuário da sessão |
+| `historico[]` | `id`, `acao`, `papel` (`Solicitante`, `Gerente`, `ResponsavelTecnico` ou `Validador`), `statusAnterior`, `statusNovo`, `comentario`, `data`, `usuario` |
+| `regrasEnvio[]`, `regrasValidacao[]`, `regrasEncerramento[]`, `regrasConclusao[]` | `{codigo, etapa, descricao, situacao, mensagem}`; `situacao` é `Ok`, `Erro`, `Alerta` ou `NaoAplicavel`. As de validação (V01) vêm em `EmValidacao`; as de encerramento (F), em `EmExecucao`; as de conclusão (C01, C02), em `EmExecucao` e `ValidacaoExecucao` |
+| `acoes` | `podeEditar`, `podeExcluir`, `podeEnviar`, `podeCancelar`, `setoresParaValidar` (IDs), `podeAprovarEmergencial`, `podeIniciarExecucao`, `podeRegistrarPassos`, `podeRegistrarComunicacoes`, `podeEncerrarExecucao`, `setoresParaAvaliar` (IDs), `podeRegistrarOcorrencia` e `podeCriarCorrecao`, calculados para o usuário da sessão |
 
-O item da lista contém `id`, `codigo`, `titulo`, `tipo`, `status`, `risco`, `inicioPrevisto`, `fimPrevisto`, `impactaClientes`, `quantidadeClientes`, `aprovacaoPendente`, `solicitante`, `responsavelTecnico`, `setores` (`{id, nome}`), `quantidadeOcorrencias` e `atualizadoEm`.
+Status: `Rascunho`, `EmValidacao`, `Aprovada`, `EmExecucao`, `ValidacaoExecucao`, `Concluida` ou `Cancelada`.
+
+O item da lista contém `id`, `codigo`, `titulo`, `tipo`, `prioridade`, `status`, `risco`, `inicioPrevisto`, `fimPrevisto`, `impactaClientes`, `quantidadeClientes`, `aprovacaoPendente`, `solicitante`, `responsavelTecnico`, `setores` (`{id, nome}`), `quantidadeOcorrencias` e `atualizadoEm`.
 
 ### Erros da GMUD
 
 | Código | Situação |
 | --- | --- |
-| `400` | Operação incompatível com o status, dado inválido (título acima de 120 caracteres, motivo vazio, Não de acordo sem motivo, ocorrência sem descrição ou fora do prazo), correção de GMUD não concluída ou referência inexistente |
-| `403` | Perfil insuficiente ou usuário sem vínculo com a operação na GMUD |
+| `400` | Operação incompatível com o status, dado inválido (título acima de 120 caracteres, protocolo acima de 50, ambiente fora da lista, motivo vazio, Não de acordo sem motivo, comentário da execução vazio, ocorrência sem descrição ou fora do prazo), aprovação de gerente em GMUD normal ou já aprovada, correção de GMUD não concluída ou referência inexistente |
+| `403` | Perfil insuficiente, usuário que não responde pelo setor (inclusive solicitante e responsável técnico), aprovação sem a marca de gerente ou usuário sem vínculo com a operação na GMUD |
 | `404` | GMUD inexistente |
 | `422` | Regra de bloqueio em erro. O Problem Details traz `detail` com as pendências e a extensão `regras` com todas as regras avaliadas |
 
