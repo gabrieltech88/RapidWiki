@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IProcedimentoRepository, ProcedimentoRepository>();
         services.AddScoped<IProcedimentoRascunhoRepository, ProcedimentoRascunhoRepository>();
         services.AddScoped<IArquivoRepository, ArquivoRepository>();
+        services.AddScoped<IGmudRepository, GmudRepository>();
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DatabaseSeeder>();

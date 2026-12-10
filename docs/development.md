@@ -58,6 +58,7 @@ Abra `http://localhost:5173`. A política CORS do backend permite essa origem lo
 | Comando | Diretório | Verificação |
 | --- | --- | --- |
 | `dotnet build ./RapidWiki.Backend/RapidWiki.sln` | Raiz | Compila a solução |
+| `dotnet test ./RapidWiki.Backend/RapidWiki.sln` | Raiz | Executa os testes xUnit do backend (regras e fluxo da GMUD) |
 | `npm run lint` | `RapidWiki.Frontend/` | Executa ESLint |
 | `npm run build` | `RapidWiki.Frontend/` | Verifica TypeScript e gera `dist/` |
 | `node --test tests/procedure-content.test.mjs` | `RapidWiki.Frontend/` | Executa regressões existentes de conteúdo do editor |

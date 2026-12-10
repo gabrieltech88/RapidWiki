@@ -2,7 +2,7 @@
 
 ## Solução e dependências
 
-A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa QuestPDF 2026.6.0, Markdig 1.6.0 e AngleSharp 1.11.1. A direção das referências está em [Arquitetura](architecture.md).
+A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem cinco projetos com target `net10.0`: quatro da aplicação e o projeto de testes. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa QuestPDF 2026.6.0, Markdig 1.6.0 e AngleSharp 1.11.1. Os testes usam xUnit 2.9.3, xunit.runner.visualstudio 3.1.4 e Microsoft.NET.Test.Sdk 17.14.1. A direção das referências está em [Arquitetura](architecture.md).
 
 ## Composição e responsabilidades
 
@@ -10,6 +10,18 @@ A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com t
 - [Application](../RapidWiki.Backend/RapidWiki.Application/) agrupa casos de uso por área, como `Auth/`, `Usuario/`, `Departamento/`, `Procedimento/` e `Arquivo/`. Um `Request` descreve a operação e um `Handler` valida e coordena o caso de uso. DTOs e mapeamentos comuns ficam em `Common/`. As interfaces de repositórios, identidade e armazenamento ficam sob `Abstractions/`.
 - [Domain](../RapidWiki.Backend/RapidWiki.Domain/) contém as entidades e estados. Métodos como `Procedimento.Atualizar`, `ProcedimentoRascunho.Atualizar` e `Usuario.ConfirmarTrocaDeSenha` centralizam a atualização dos respectivos objetos.
 - [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
+
+## GMUD
+
+A entidade `Gmud` concentra o fluxo de status da gestão de mudanças. As regras de validação ficam em `RapidWiki.Domain/Gmuds/GmudRegras.cs`, uma função por regra, e são aplicadas pelos próprios métodos de transição da entidade. Uma regra em erro gera `GmudRegraException` com a lista de regras avaliadas. Status ou dados incompatíveis geram `GmudOperacaoInvalidaException`, e um usuário sem vínculo com a operação gera `UnauthorizedAccessException`. O processo completo está em [GMUD](gmud.md).
+
+Os casos de uso ficam em `RapidWiki.Application/Gmud/`, um par Request e Handler por operação. Os handlers carregam a GMUD completa pelo `IGmudRepository`, chamam o método de transição da entidade e salvam com `IUnitOfWork`, sem alterar o status diretamente. `GmudSuporte` reúne o carregamento, a conferência de departamentos e usuários ativos e a geração do próximo código no ano do fuso `America/Sao_Paulo`. `GmudMapper` monta o detalhe com as regras e as ações do usuário (`GmudAcoes`). O `GmudExceptionHandler` da API converte as exceções da GMUD em `400`, `404` e `422`.
+
+A exclusão de departamento recusa com `ConflictException` (`409`) um departamento que aparece em alguma GMUD, como setor impactado ou em ocorrência, para preservar o histórico.
+
+## Testes
+
+O projeto `RapidWiki.Tests` usa xUnit e referencia o Domain. Ele cobre as regras e o fluxo da GMUD sem banco de dados. Execute `dotnet test ./RapidWiki.Backend/RapidWiki.sln` na raiz do monorepo.
 
 ## Validação e erros
 

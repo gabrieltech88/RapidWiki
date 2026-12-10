@@ -20,6 +20,7 @@ Leia o `AGENTS.md` do [backend](RapidWiki.Backend/AGENTS.md) ou do [frontend](Ra
 | Casos de uso e serviços .NET | [Backend](docs/backend.md) |
 | Páginas, componentes ou editor | [Frontend](docs/frontend.md) |
 | Persistência, entidades ou migrations | [Banco de dados](docs/database.md) |
+| Gestão de mudanças (GMUD) | [GMUD](docs/gmud.md) |
 | Endpoints e contratos | [API](docs/api.md) |
 | Login, sessão ou permissões | [Autenticação](docs/authentication.md) |
 | Ambiente local | [Desenvolvimento](docs/development.md) |

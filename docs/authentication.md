@@ -36,6 +36,8 @@ No login e na restauração da sessão, o serviço valida os campos de `GET /aut
 
 A API aplica atributos `Authorize` e restrições de role nos controllers. Handlers e repositórios complementam o controle usando o usuário atual, o status e os vínculos de departamento. O endpoint de seleção de departamentos para procedimentos retorna todos os departamentos para `Admin` e `Editor`. A lista de departamentos da navegação retorna os vínculos do usuário sem acesso global.
 
+Na GMUD, `Admin` e `Editor` criam, editam as próprias GMUDs, criam GMUDs de correção e decidem as dos outros (aprovar, devolver e reprovar). Qualquer usuário autenticado consulta todas as GMUDs e registra ocorrências até 10 dias após a conclusão. Responsável técnico e validadores podem ter qualquer perfil: as rotas de validação e execução exigem só a sessão, e o domínio confere se o usuário é o responsável técnico ou o validador do setor. Qualquer validador da GMUD também opera a execução (iniciar, registrar passos e comunicações e concluir), e o histórico registra o papel de quem agiu. Veja [GMUD](gmud.md#papéis).
+
 A tela de envio de arquivos é restrita a `Admin`, mas o endpoint de upload exige somente autenticação. Upload e leitura de imagens também exigem autenticação no controller e usam armazenamento por nome. Os filtros por departamento de listagem e download de arquivos são aplicados separadamente dos endpoints de imagem. Veja [API](api.md) para a permissão de cada rota.
 
 ## Referências no código

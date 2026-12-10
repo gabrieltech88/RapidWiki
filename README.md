@@ -6,12 +6,13 @@ A RapidWiki é a wiki interna da Rapid Fibra para reunir conhecimento de trabalh
 - Edite conteúdo com formatação, imagens e tabelas. Salve rascunhos de revisões sem substituir a versão publicada.
 - Envie, liste e baixe arquivos associados a departamentos.
 - Gerencie usuários, perfis de acesso e departamentos no painel administrativo.
+- Registre e acompanhe mudanças (GMUD) com setores impactados, plano, rollback, aprovação, execução e encerramento. Veja [GMUD](docs/gmud.md).
 
 ## Stack e arquitetura
 
 | Projeto | Tecnologias principais | Estrutura |
 | --- | --- | --- |
-| [Backend](RapidWiki.Backend/) | C#, .NET 10, ASP.NET Core, MediatR 14, EF Core 9, Pomelo/MySQL e ASP.NET Core Identity | Solução `RapidWiki.sln` com Api, Application, Domain e Infrastructure |
+| [Backend](RapidWiki.Backend/) | C#, .NET 10, ASP.NET Core, MediatR 14, EF Core 9, Pomelo/MySQL, ASP.NET Core Identity e xUnit | Solução `RapidWiki.sln` com Api, Application, Domain, Infrastructure e Tests |
 | [Frontend](RapidWiki.Frontend/) | React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3 | SPA em `src/`, recursos em `public/` e testes em `tests/` |
 | [Documentação](docs/) | Markdown e Mermaid | Guias técnicos, operacionais e de colaboração |
 
@@ -43,6 +44,7 @@ Abra `http://localhost:5173`. Veja [Configuração do ambiente](docs/development
 | --- | --- |
 | Estrutura e implementação | [Arquitetura](docs/architecture.md) · [Backend](docs/backend.md) · [Frontend](docs/frontend.md) |
 | Contratos e dados | [API](docs/api.md) · [Autenticação](docs/authentication.md) · [Banco de dados](docs/database.md) |
+| Processos | [GMUD](docs/gmud.md) |
 | Trabalho no monorepo | [Desenvolvimento](docs/development.md) · [Publicação](docs/deployment.md) · [Contribuição](docs/contributing.md) |
 
 ## Contribuição

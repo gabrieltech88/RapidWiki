@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using RapidWiki.Application.Common.Dto;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 
@@ -79,4 +80,26 @@ public class UsuarioRepository : IUsuarioRepository
     {
         throw new NotImplementedException();
     }
+
+    public async Task<IReadOnlyList<UsuarioResumoDto>> GetAtivosAsync(CancellationToken cancellationToken = default)
+    {
+        return await UsuariosAtivos()
+            .OrderBy(usuario => usuario.Nome)
+            .Select(usuario => new UsuarioResumoDto(usuario.Id, usuario.Nome))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetIdsAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        return await UsuariosAtivos()
+            .Where(usuario => ids.Contains(usuario.Id))
+            .Select(usuario => usuario.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    // O login ativo é representado por EmailConfirmed na conta Identity, como em AuthenticationService.
+    private IQueryable<Usuario> UsuariosAtivos() =>
+        _context.Usuarios
+            .AsNoTracking()
+            .Where(usuario => _context.Users.Any(conta => conta.Id == usuario.Id && conta.EmailConfirmed));
 }
