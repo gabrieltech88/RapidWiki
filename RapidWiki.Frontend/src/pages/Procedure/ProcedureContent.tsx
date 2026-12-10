@@ -84,7 +84,7 @@ function StaticTiptap({ content }: { content: JSONContent }) {
         }
     }, [content]);
 
-    return <div ref={host} className="tiptap ProseMirror simple-editor" />;
+    return <div ref={host} className="tiptap ProseMirror simple-editor readonly" />;
 }
 
 export function ProcedureContent({ content }: { content: string }) {

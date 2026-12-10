@@ -1,3 +1,4 @@
+import { getOperationError } from "@/api/operationError"
 import { api } from "@/api/api"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import type { Transaction } from "@tiptap/pm/state"
@@ -428,8 +429,15 @@ export const handleImageUpload = async (
 
     onProgress?.({ progress: 100 })
     return url
-  } catch {
-    throw new Error("Não foi possível carregar a imagem. Remova o arquivo e tente novamente.")
+  } catch (error) {
+    abortSignal?.throwIfAborted()
+    const message = getOperationError(
+      error,
+      "Não foi possível carregar a imagem. Remova o arquivo e tente novamente.",
+      "A imagem enviada é inválida."
+    )
+    if (!message) throw error
+    throw new Error(message, { cause: error })
   }
 }
 

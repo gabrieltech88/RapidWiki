@@ -2,6 +2,7 @@
 
 
 
+import { useToast } from "@/contexts/ToastContext"
 import {
 
   useCallback,
@@ -2971,6 +2972,7 @@ export function SimpleEditor({
 
 
 
+  const notify = useToast()
   const [uploadError, setUploadError] = useState("")
 
   const initialContent =
@@ -3171,7 +3173,25 @@ export function SimpleEditor({
             setUploadError("")
             return handleImageUpload(...args)
           },
-          onError: (error) => setUploadError(error.message),
+          onComplete: (inserted, errors) => {
+            setUploadError(errors.join(" "))
+
+            if (errors.length) {
+              const detail = errors.length === 1 ? errors[0] : "Verifique os detalhes no editor."
+              const summary = inserted === 1 ? "Uma imagem foi inserida." : `${inserted} imagens foram inseridas.`
+              notify({
+                type: inserted ? "warning" : "error",
+                message: inserted ? `${summary} ${detail}` : detail,
+              })
+            } else {
+              notify({
+                type: "success",
+                message: inserted === 1
+                  ? "Imagem enviada com sucesso."
+                  : `${inserted} imagens enviadas com sucesso.`,
+              })
+            }
+          },
 
         }),
 

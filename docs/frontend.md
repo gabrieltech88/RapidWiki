@@ -52,6 +52,7 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 - O `SimpleEditor` usa Tiptap e extensões de formatação, listas, tabelas, links e imagens. A edição grava `JSON.stringify(editor.getJSON())` no campo de conteúdo e carrega JSON existente ou Markdown legado.
 - A página `Procedure` renderiza o JSON com o schema do Tiptap em HTML estático. O navegador controla a seleção e a cópia nativas, inclusive dentro de tabelas e blocos de código. O fallback Markdown usa React Markdown e `remark-gfm`. Nos dois formatos, o botão **Copiar código** envia o texto integral do bloco para a área de transferência e informa o resultado pelo toast.
 - No editor, selecione a imagem para exibir as oito alças. As alças centrais ajustam um único eixo. Os cantos preservam a proporção original, com ajuste livre ao segurar Shift. A largura fica limitada à área de edição. Ao soltar a alça, a edição grava `width` e `height` em pixels nos atributos existentes do nó `image`. O arquivo armazenado e o alinhamento permanecem intactos. Imagens antigas sem dimensões usam o tamanho natural limitado pela área disponível. A leitura e o QuestPDF reaproveitam as dimensões salvas dentro dos respectivos limites de layout.
+- A área de leitura aplica `::selection` ao conteúdo Tiptap e Markdown em [Procedure.module.css](../RapidWiki.Frontend/src/pages/Procedure/Procedure.module.css), usando cores de fundo e texto de alto contraste em cada tema. A classe `readonly` exclui o conteúdo estático da regra de seleção do editor.
 - O upload valida o arquivo, envia ao endpoint de imagem, recompõe a URL com a base da API e verifica o carregamento da imagem antes de inseri-la. Nós `imageUpload` representam uploads temporários. O formulário bloqueia o salvamento com upload pendente e a leitura remove placeholders legados.
 - `ProcedureForm` usa `useBlocker` e `beforeunload` para proteger edições não salvas. Visualização e formulário usam endpoints diferentes para que uma revisão de publicado apareça na edição mantendo a versão publicada na tela de leitura dos usuários autorizados.
 
@@ -61,7 +62,18 @@ Na página de leitura, **Exportar PDF** ocupa a mesma área das demais ações e
 
 O serviço usa o cliente Axios autenticado, recebe um Blob e inicia o download com o nome do cabeçalho `Content-Disposition`, incluindo nomes UTF-8. Falhas na exportação ou no download acionam o toast de erro do layout protegido.
 
+## Notificações
+
+Use `useToast()` nas ações iniciadas pelo usuário. O `ToastProvider` envolve o roteador em `main.tsx`, mantém as notificações durante a navegação interna e suprime mensagens idênticas do mesmo tipo enquanto estiverem visíveis.
+
+- Use mensagens curtas em português do Brasil, como “Rascunho salvo com sucesso.” ou “Não foi possível excluir o arquivo.”. Use `success` após a confirmação da operação, `error` em falhas, `warning` para avisos ou resultados parciais e `info` para informações.
+- Trate a falha no ponto que iniciou a operação. [getOperationError](../RapidWiki.Frontend/src/api/operationError.ts) converte status HTTP, timeout e falhas de conexão em mensagens seguras, aceita um contexto para HTTP 400 e retorna `null` em cancelamentos. Use mensagens locais para validações e evite exibir o corpo de erro bruto da API.
+- Preserve mensagens de campo, indicadores de carregamento e diálogos de confirmação. Consultas comuns e salvamentos automáticos ficam sem notificações de sucesso. Quando uma alteração for seguida de nova consulta, trate cada resultado conforme sua operação. Para envios em lote, apresente um resultado consolidado e mantenha os detalhes junto ao controle.
+- Permissões e vínculos de usuário são gravados na mesma operação de edição. Rascunhos novos e revisões compartilham a operação de publicação, com a mensagem “Procedimento publicado com sucesso.” quando o formulário estava em rascunho. O descarte usa a indicação da versão publicada disponível na lista.
+
 ## Estilos e build
+
+O tema claro usa o fundo principal `#F7F8FA` e superfícies secundárias brancas. Os tokens em [variables.css](../RapidWiki.Frontend/src/styles/variables.css) são compartilhados pelo layout, pela leitura e pelo editor.
 
 Páginas e componentes usam CSS Modules, com base e variáveis em `src/styles/`. O editor também usa SCSS modularizado por componente, extensão e nó. `vite.config.ts` carrega o plugin React e resolve `@` para `src/`.
 
