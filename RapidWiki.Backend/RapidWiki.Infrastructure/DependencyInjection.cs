@@ -44,7 +44,6 @@ public static class DependencyInjection
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IImageStorageService, ImageStorageService>();
-        services.AddSingleton<ChromiumPdfBrowser>();
         services.AddScoped<IProcedurePdfService, ProcedurePdfService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IAuthService, AuthenticationService>();

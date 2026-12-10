@@ -8,33 +8,22 @@ Gere o publish em Release, self-contained, para `linux-x64`, a partir da raiz do
 
 ```sh
 publish_tmp="$(mktemp -d)"
-dotnet publish ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -p:PlaywrightPlatform=none -o "$publish_tmp"
+dotnet publish ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -o "$publish_tmp"
 ```
 
-O publish versionado inclui o runtime .NET e `Microsoft.Playwright.dll`. Confira a ausência de `.playwright`, binários de navegador e configurações locais. Verifique o limite de 100 MiB por arquivo antes de adicionar a saída ao Git. Mudanças exclusivamente documentais dispensam novo publish.
+O publish versionado inclui o runtime .NET, `QuestPDF.dll`, `libQuestPdfSkia.so`, `libqpdf.so` e as fontes Lato. Antes de atualizar a pasta versionada, confira a arquitetura x86-64 das bibliotecas nativas, a ausência de configurações locais e o limite de 100 MiB por arquivo.
 
-### Driver e Chromium em Linux x64
+### QuestPDF em Linux x64
 
-Use o driver da mesma versão do pacote NuGet Microsoft.Playwright usado na compilação. Para a versão 1.65.2, prepare fora do repositório um arquivo `playwright-driver-1.65.2-linux-x64.tar.gz` com `.playwright/package`, `.playwright/node/linux-x64` e `.playwright/node/LICENSE`, extraídos da mesma versão do pacote. Essa seleção inclui o executável do driver e os arquivos da CLI. O Node empacotado no driver excede o limite de 100 MiB por arquivo do GitHub.
+O QuestPDF 2026.6.0 publica binários nativos para Linux x64 e macOS ARM64. A versão declara compatibilidade com glibc 2.28 ou posterior. Os binários Linux do pacote usam glibc, `libstdc++6`, `libgcc-s1` e, para o qpdf, `zlib1g`. Lato acompanha a publicação. A fonte `fonts-dejavu-core` no Debian disponibiliza DejaVu Sans Mono para trechos de código, que também podem usar Lato. A conta `www-data` precisa ter acesso de leitura aos artefatos e fontes e acesso aos diretórios de armazenamento configurados.
 
-Em uma distribuição Linux x64 suportada pelo Playwright, extraia o arquivo com destino a `/opt/rapidwiki/playwright/1.65.2` para obter `/opt/rapidwiki/playwright/1.65.2/.playwright`. Preserve a pasta oculta e as permissões de execução. Instale as dependências nativas e fontes com os privilégios exigidos pelo gerenciador de pacotes. Execute a instalação do Chromium como a conta do serviço, com permissão de escrita em `/opt/rapidwiki/browsers`.
+O Debian 11 x86-64 tem glibc 2.31, acima do mínimo declarado pelo QuestPDF. O Debian 11 está fora da matriz de suporte do .NET 10. O publish self-contained inclui o runtime, que ainda depende de bibliotecas do sistema, inclusive ICU e uma versão do OpenSSL compatível com o runtime publicado. Em uma validação autorizada no ambiente de destino, verifique as bibliotecas com `ldd`, a inicialização do serviço e a exportação efetiva antes de usar a versão em produção.
 
-```sh
-/opt/rapidwiki/playwright/1.65.2/.playwright/node/linux-x64/node /opt/rapidwiki/playwright/1.65.2/.playwright/package/cli.js install-deps chromium
-PLAYWRIGHT_BROWSERS_PATH=/opt/rapidwiki/browsers /opt/rapidwiki/playwright/1.65.2/.playwright/node/linux-x64/node /opt/rapidwiki/playwright/1.65.2/.playwright/package/cli.js install chromium
-```
+### Licença em produção
 
-Configure as variáveis no drop-in de `rapidwiki.service` com o caminho do diretório que contém `.playwright` e o mesmo cache usado na instalação.
+O modo `Evaluation` é limitado a `Development`. Antes da publicação, o responsável pela Rapid Fibra deve confirmar a elegibilidade ou adquirir a licença aplicável conforme o [guia de licenciamento do QuestPDF](https://www.questpdf.com/license/guide.html). Configure `ProcedurePdf__License` no ambiente de `rapidwiki.service` com `Community`, `Professional` ou `Enterprise`, conforme a licença autorizada. Configuração ausente ou inválida fora de desenvolvimento resulta em HTTP 503 na exportação.
 
-```ini
-[Service]
-Environment="PLAYWRIGHT_DRIVER_SEARCH_PATH=/opt/rapidwiki/playwright/1.65.2"
-Environment="PLAYWRIGHT_BROWSERS_PATH=/opt/rapidwiki/browsers"
-```
-
-A conta do serviço precisa atravessar os diretórios e ler e executar o driver e os navegadores. Use uma conta sem privilégios e um host com namespaces de usuário e sandbox do Chromium disponíveis. Quando a versão do pacote mudar, prepare o driver da nova versão, instale a revisão correspondente do Chromium e atualize `PLAYWRIGHT_DRIVER_SEARCH_PATH` junto com o publish.
-
-Se a origem recebida pela API não representar a URL pública da SPA atrás do proxy, configure `ProcedurePdf__PublicBaseUrl` como a URL base pública para resolver os links relativos. Essa configuração afeta somente links clicáveis. As imagens do PDF usam o armazenamento da aplicação e são renderizadas offline.
+Se a origem recebida pela API não representar a URL pública da SPA atrás do proxy, configure `ProcedurePdf__PublicBaseUrl` como a URL base pública para resolver os links relativos. Essa configuração afeta somente links clicáveis. As imagens do PDF vêm exclusivamente do armazenamento da aplicação.
 
 ## Frontend
 

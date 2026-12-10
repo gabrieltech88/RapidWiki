@@ -26,18 +26,10 @@ internal sealed partial class ProcedurePdfContent(IImageStorageService storage, 
         .DisableHtml()
         .Build();
 
-    internal const string ImageOrigin = "https://rapidwiki-pdf.invalid";
-    private readonly Dictionary<string, ImageResource?> _images = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]?> _images = new(StringComparer.Ordinal);
 
-    internal ImageResource? GetImageResource(string url)
-    {
-        const string prefix = ImageOrigin + "/";
-        return url.StartsWith(prefix, StringComparison.Ordinal)
-            ? _images.GetValueOrDefault(url[prefix.Length..])
-            : null;
-    }
+    internal byte[]? GetImageBytes(string key) => _images.GetValueOrDefault(key);
 
-    internal sealed record ImageResource(string ContentType, byte[] Bytes);
     private int _imageBytes;
 
     public async Task<string> RenderAsync(string content)
@@ -281,9 +273,9 @@ internal sealed partial class ProcedurePdfContent(IImageStorageService storage, 
         if (name is null)
             return null;
         if (_images.TryGetValue(name, out var cached))
-            return cached is null ? null : $"{ImageOrigin}/{name}";
+            return cached is null ? null : name;
 
-        ImageResource? resource = null;
+        byte[]? resource = null;
         try
         {
             if (_imageBytes < MaxTotalImageBytes &&
@@ -298,7 +290,7 @@ internal sealed partial class ProcedurePdfContent(IImageStorageService storage, 
                     if (HasImageSignature(bytes, image.ContentType))
                     {
                         _imageBytes += bytes.Length;
-                        resource = new ImageResource(image.ContentType, bytes);
+                        resource = bytes;
                     }
                 }
             }
@@ -309,7 +301,7 @@ internal sealed partial class ProcedurePdfContent(IImageStorageService storage, 
         }
 
         _images[name] = resource;
-        return resource is null ? null : $"{ImageOrigin}/{name}";
+        return resource is null ? null : name;
     }
 
     private static bool HasImageSignature(ReadOnlySpan<byte> bytes, string mediaType) => mediaType switch
@@ -409,7 +401,7 @@ internal sealed partial class ProcedurePdfContent(IImageStorageService storage, 
             {
                 var name = GetImageName(url);
                 var source = name is not null && content._images.GetValueOrDefault(name) is not null
-                    ? $"{ImageOrigin}/{name}"
+                    ? name
                     : null;
                 if (source is not null)
                     renderer.Write("<img src=\"").Write(source).Write("\" alt=\"");

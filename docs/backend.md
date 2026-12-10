@@ -2,14 +2,14 @@
 
 ## Solução e dependências
 
-A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa Microsoft.Playwright 1.65.2 e Markdig 1.6.0. A direção das referências está em [Arquitetura](architecture.md).
+A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa QuestPDF 2026.6.0, Markdig 1.6.0 e AngleSharp 1.11.1. A direção das referências está em [Arquitetura](architecture.md).
 
 ## Composição e responsabilidades
 
 - [Api](../RapidWiki.Backend/RapidWiki.Api/) concentra controllers com prefixo `/app/v1`. `Program.cs` configura MediatR, AutoMapper, JSON, CORS, Identity por meio de `AddInfrastructure` e o pipeline HTTP. `CurrentUser` adapta as claims do ASP.NET Core para `ICurrentUser`.
 - [Application](../RapidWiki.Backend/RapidWiki.Application/) agrupa casos de uso por área, como `Auth/`, `Usuario/`, `Departamento/`, `Procedimento/` e `Arquivo/`. Um `Request` descreve a operação e um `Handler` valida e coordena o caso de uso. DTOs e mapeamentos comuns ficam em `Common/`. As interfaces de repositórios, identidade e armazenamento ficam sob `Abstractions/`.
 - [Domain](../RapidWiki.Backend/RapidWiki.Domain/) contém as entidades e estados. Métodos como `Procedimento.Atualizar`, `ProcedimentoRascunho.Atualizar` e `Usuario.ConfirmarTrocaDeSenha` centralizam a atualização dos respectivos objetos.
-- [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição e compartilha o navegador de PDF por processo. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
+- [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
 
 ## Validação e erros
 
@@ -38,13 +38,13 @@ A lista de rascunhos combina procedimentos nunca publicados e revisões pendente
 
 `ExportarProcedimentoPdfHandler` reaproveita `GetProcedimentoByIdRequest` para aplicar o escopo de departamento, a autorização de rascunhos iniciais e a seleção do conteúdo da página de leitura. A revisão de um procedimento publicado continua exclusiva do fluxo de edição.
 
-A Application depende de `IProcedurePdfService`. A Infrastructure converte JSON Tiptap em HTML com elementos e atributos permitidos e usa Markdig para Markdown legado, incluindo tabelas e tarefas no estilo GitHub. O Chromium do Microsoft.Playwright gera o PDF A4 com texto selecionável, cabeçalho, rodapé e a logo oficial incluída no assembly. O PDF é gerado em memória.
+A Application depende de `IProcedurePdfService`. A Infrastructure normaliza JSON Tiptap e Markdown legado em marcação restrita, usando Markdig para o Markdown sem HTML bruto e AngleSharp como parser sem carregamento de recursos. O layout mapeia os elementos permitidos para texto, parágrafos, listas, tabelas e imagens nativos do QuestPDF. O PDF A4 é montado em memória com texto selecionável, cabeçalho, logo oficial e rodapé paginado.
 
-A primeira exportação inicia o navegador. Cada exportação usa um contexto novo, com JavaScript, downloads e service workers desativados. O navegador opera offline e a interceptação atende somente as imagens internas resolvidas no armazenamento. Os links `http`, `https` e `mailto` permanecem clicáveis no PDF. O Markdown é processado com HTML bruto desativado.
+As referências de imagens são resolvidas exclusivamente pelo armazenamento interno, inclusive para URLs antigas com caminhos válidos. JPEG, PNG, WebP e GIF são aceitos com o limite de 5 MiB por imagem e 25 MiB de bytes únicos por documento. Uma imagem indisponível, externa ou fora dos limites recebe uma indicação textual. Links `http`, `https` e `mailto` permanecem clicáveis.
 
-A instância do navegador é compartilhada pela API e reiniciada na próxima solicitação se a conexão se perder. Cada processo atende até duas exportações simultâneas, com prazo de 30 segundos por exportação e fechamento do contexto em caso de cancelamento. Capacidade ocupada, falha de inicialização ou renderização e tempo excedido devolvem `503` para a exportação. Os logs de renderização registram a categoria da falha.
+O modelo usa Lato e preserva as cores e dimensões principais do layout de impressão. As quebras de linha e página podem variar pela métrica tipográfica, pela largura disponível e pela paginação de tabelas. As colunas das tabelas têm larguras relativas iguais e o cabeçalho se repete quando forma um grupo independente. O layout conserva as proporções das imagens e pode redimensioná-las. As tarefas usam caixas gráficas com os estados marcado e desmarcado.
 
-Imagens aparecem quando a referência corresponde a um nome válido do armazenamento, inclusive em URLs com host de ambientes anteriores. A exportação aceita JPEG, PNG, WebP e GIF com limites de 5 MiB por imagem e 25 MiB de bytes únicos por documento. Referências externas, imagens ausentes ou fora dos limites recebem uma indicação no conteúdo. A paginação pode reacomodar dimensões para respeitar as margens. Tabelas Tiptap repetem as linhas iniciais de cabeçalho quando elas formam um grupo independente.
+Cada processo aceita até duas exportações simultâneas. Há um prazo de 30 segundos para as etapas cooperativas de preparação, com conferência do prazo após a geração nativa síncrona. Capacidade ocupada, falha de renderização, prazo excedido ou licença indisponível resultam em HTTP 503. Veja o [guia de publicação](deployment.md#licença-em-produção) para a configuração da licença.
 
 ## Imagens e arquivos
 

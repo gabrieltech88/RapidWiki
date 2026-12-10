@@ -1,116 +1,152 @@
 using System.Globalization;
+using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Playwright;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.GetProcedimentoById;
 using RapidWiki.Application.Interfaces;
 
 namespace RapidWiki.Infrastructure.Services.ProcedurePdf;
 
 internal sealed class ProcedurePdfService(
-    ChromiumPdfBrowser browser, IImageStorageService storage, IConfiguration configuration)
-    : IProcedurePdfService
+    IImageStorageService storage, IConfiguration configuration, IHostEnvironment environment,
+    ILogger<ProcedurePdfService> logger) : IProcedurePdfService
 {
-    private const string ResourcePrefix = "RapidWiki.Infrastructure.Services.ProcedurePdf.";
-    private const string PrintFrame =
-        "width:100%;margin:0 15mm;display:flex;justify-content:space-between;align-items:center;" +
-        "font:8.5pt Arial,sans-serif;color:#454952;box-sizing:border-box";
-    private static readonly Lazy<string> Styles = new(() =>
+    private static readonly SemaphoreSlim Exports = new(2, 2);
+    private static readonly Lazy<Image> Logo = new(() =>
     {
-        using var reader = new StreamReader(OpenResource("procedure-pdf.css"));
-        return reader.ReadToEnd();
+        using var stream = typeof(ProcedurePdfService).Assembly.GetManifestResourceStream(
+            "RapidWiki.Infrastructure.Services.ProcedurePdf.logo_rapid.png")
+            ?? throw new InvalidOperationException("Logo do modelo de PDF ausente.");
+        return Image.FromStream(stream);
     });
-    private static readonly Lazy<string> Header = new(() =>
-    {
-        using var logo = OpenResource("logo_rapid.png");
-        using var output = new MemoryStream();
-        logo.CopyTo(output);
-        var encodedLogo = Convert.ToBase64String(output.ToArray());
-        return $"""
-            <div style="{PrintFrame};padding-bottom:2mm;border-bottom:1px solid #e5a928">
-                <img src="data:image/png;base64,{encodedLogo}" alt="Rapid Fibra"
-                    style="display:block;width:36mm;height:auto">
-                <div style="text-align:right;line-height:1.3">
-                    <strong style="color:#232529;font-size:10pt">RapidWiki</strong><br>Documentação interna
-                </div>
-            </div>
-            """;
-    });
-    private static readonly string Footer = $"""
-        <div style="{PrintFrame};padding-top:2mm;border-top:1px solid #dddfe4">
-            <span>Rapid Fibra · Uso interno</span>
-            <span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span>
-        </div>
-        """;
 
-    public Task<byte[]> GenerateAsync(GetProcedimentoByIdResult procedure, string requestOrigin, CancellationToken cancellationToken) =>
-        browser.RenderAsync(async (page, token) =>
+    public async Task<byte[]> GenerateAsync(
+        GetProcedimentoByIdResult procedure, string requestOrigin, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!Exports.Wait(0))
+            throw new ProcedurePdfUnavailableException();
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        var token = deadline.Token;
+
+        try
         {
+            QuestPDF.Settings.License = GetLicense();
             var origin = configuration["ProcedurePdf:PublicBaseUrl"] ?? requestOrigin;
             var content = new ProcedurePdfContent(storage, new Uri(origin, UriKind.Absolute), token);
-            var body = await content.RenderAsync(procedure.Conteudo);
-            var html = BuildDocument(procedure, body);
-            await page.RouteAsync("**/*", route =>
+            var markup = await content.RenderAsync(procedure.Conteudo);
+            // The standalone parser has no resource loader. Only the internal image bytes are passed to QuestPDF.
+            using var document = await new HtmlParser().ParseDocumentAsync(markup, token);
+            using var layout = new ProcedurePdfLayout(content, token);
+            var pdf = Document.Create(container => container.Page(page =>
             {
-                var image = route.Request.Method == "GET" ? content.GetImageResource(route.Request.Url) : null;
-                return image is null ? route.AbortAsync() : route.FulfillAsync(new RouteFulfillOptions
+                page.Size(PageSizes.A4);
+                page.PageColor(Colors.White);
+                page.MarginHorizontal(15, Unit.Millimetre);
+                page.MarginTop(6, Unit.Millimetre);
+                page.MarginBottom(4, Unit.Millimetre);
+                page.DefaultTextStyle(TextStyle.Default.FontFamily("Lato").FontSize(10.5f)
+                    .FontColor("#232529").LineHeight(1.45f));
+                page.Header().Height(19, Unit.Millimetre).Element(ComposeHeader);
+                page.Content().Column(column =>
                 {
-                    BodyBytes = image.Bytes,
-                    ContentType = image.ContentType,
+                    column.Item().Element(item => ComposeDetails(item, procedure));
+                    layout.Compose(column, document.Body!.ChildNodes);
                 });
-            }).WaitAsync(token);
+                page.Footer().Height(16, Unit.Millimetre).AlignBottom().Element(ComposeFooter);
+            })).GeneratePdf();
 
-            await page.SetContentAsync(html, new PageSetContentOptions
-            {
-                WaitUntil = WaitUntilState.Load,
-                Timeout = 15_000,
-            }).WaitAsync(token);
-            return await page.PdfAsync(new PagePdfOptions
-            {
-                Format = "A4",
-                Landscape = false,
-                DisplayHeaderFooter = true,
-                HeaderTemplate = Header.Value,
-                FooterTemplate = Footer,
-                PrintBackground = true,
-                Margin = new Margin { Top = "25mm", Bottom = "20mm", Left = "15mm", Right = "15mm" },
-            }).WaitAsync(token);
-        }, cancellationToken);
-
-    private static string BuildDocument(GetProcedimentoByIdResult procedure, string body)
-    {
-        var title = ProcedurePdfContent.Encode(procedure.Titulo);
-        var description = string.IsNullOrWhiteSpace(procedure.Descricao) ? "" :
-            $"<p class=\"description\">{ProcedurePdfContent.Encode(procedure.Descricao)}</p>";
-        var departments = string.Join(", ", procedure.Departamentos.Select(item => item.Nome));
-        var date = procedure.AtualizadoEm.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-
-        return $"""
-            <!doctype html>
-            <html lang="pt-BR">
-            <head>
-              <meta charset="utf-8">
-              <meta http-equiv="Content-Security-Policy"
-                content="default-src 'none'; style-src 'unsafe-inline'; img-src {ProcedurePdfContent.ImageOrigin}; base-uri 'none'; form-action 'none'">
-              <title>{title}</title>
-              <style>{Styles.Value}</style>
-            </head>
-            <body>
-              <header>
-                <h1 class="procedure-title">{title}</h1>
-                {description}
-                <div class="details">
-                  <div><strong>Departamentos</strong> · {ProcedurePdfContent.Encode(departments.Length > 0 ? departments : "—")}</div>
-                  <div><strong>Autor</strong> · {ProcedurePdfContent.Encode(procedure.Autor.Nome)}</div>
-                  <div><strong>Última atualização</strong> · {date}</div>
-                </div>
-              </header>
-              <main>{body}</main>
-            </body>
-            </html>
-            """;
+            token.ThrowIfCancellationRequested();
+            return pdf;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("A renderização de PDF atingiu o limite de tempo.");
+            throw new ProcedurePdfUnavailableException();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            logger.LogWarning("O QuestPDF não conseguiu gerar o PDF ({ErrorType}).", exception.GetType().Name);
+            throw new ProcedurePdfUnavailableException();
+        }
+        finally
+        {
+            Exports.Release();
+        }
     }
 
-    private static Stream OpenResource(string name) =>
-        typeof(ProcedurePdfService).Assembly.GetManifestResourceStream(ResourcePrefix + name)
-        ?? throw new InvalidOperationException("Recurso do modelo de PDF ausente.");
+    private LicenseType GetLicense() => configuration["ProcedurePdf:License"]?.Trim().ToUpperInvariant() switch
+    {
+        null or "" or "EVALUATION" when environment.IsDevelopment() => LicenseType.Evaluation,
+        "COMMUNITY" => LicenseType.Community,
+        "PROFESSIONAL" => LicenseType.Professional,
+        "ENTERPRISE" => LicenseType.Enterprise,
+        _ => throw new InvalidOperationException("Configure uma licença QuestPDF autorizada para este ambiente."),
+    };
+
+    private static void ComposeHeader(IContainer container)
+    {
+        container.AlignTop().BorderBottom(0.7f).BorderColor("#e5a928").PaddingBottom(2, Unit.Millimetre)
+            .Row(row =>
+            {
+                row.ConstantItem(36, Unit.Millimetre).Image(Logo.Value).FitWidth();
+                row.RelativeItem().AlignMiddle().DefaultTextStyle(x => x.LineHeight(1.25f))
+                    .Column(column =>
+                    {
+                        column.Item().AlignRight().Text("RapidWiki").FontSize(10).Bold();
+                        column.Item().AlignRight().Text("Documentação interna").FontSize(8.5f).FontColor("#454952");
+                    });
+            });
+    }
+
+    private static void ComposeFooter(IContainer container)
+    {
+        container.BorderTop(0.6f).BorderColor("#dddfe4").PaddingTop(1.5f, Unit.Millimetre)
+            .DefaultTextStyle(x => x.FontSize(8.5f).FontColor("#454952")).Row(row =>
+            {
+                row.RelativeItem().Text("Rapid Fibra · Uso interno");
+                row.RelativeItem().AlignRight().Text(text =>
+                {
+                    text.Span("Página ");
+                    text.CurrentPageNumber();
+                    text.Span(" de ");
+                    text.TotalPages();
+                });
+            });
+    }
+
+    private static void ComposeDetails(IContainer container, GetProcedimentoByIdResult procedure)
+    {
+        var departments = string.Join(", ", procedure.Departamentos.Select(item => item.Nome));
+        container.PaddingBottom(6, Unit.Millimetre).Column(column =>
+        {
+            column.Item().PaddingBottom(3, Unit.Millimetre).Text(procedure.Titulo).FontSize(24).LineHeight(1.15f).Bold();
+            if (!string.IsNullOrWhiteSpace(procedure.Descricao))
+                column.Item().PaddingBottom(4, Unit.Millimetre).Text(procedure.Descricao).FontColor("#454952");
+
+            column.Item().Background("#f7f7f8").BorderLeft(1.5f).BorderColor("#f5a400")
+                .PaddingVertical(2.5f, Unit.Millimetre).PaddingHorizontal(3.5f, Unit.Millimetre)
+                .DefaultTextStyle(x => x.FontSize(9).FontColor("#454952")).Column(details =>
+                {
+                    details.Spacing(1.5f);
+                    Detail(details, "Departamentos", departments.Length > 0 ? departments : "—");
+                    Detail(details, "Autor", procedure.Autor.Nome);
+                    Detail(details, "Última atualização", procedure.AtualizadoEm.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                });
+        });
+    }
+
+    private static void Detail(ColumnDescriptor column, string label, string value) => column.Item().Text(text =>
+    {
+        text.Span(label).Bold().FontColor("#232529");
+        text.Span($" · {value}");
+    });
 }
