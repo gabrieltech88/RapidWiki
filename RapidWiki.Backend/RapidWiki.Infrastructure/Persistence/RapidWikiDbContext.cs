@@ -18,9 +18,23 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     public DbSet<ProcedimentoRascunho> ProcedimentosRascunhos { get; set; }
     public DbSet<Arquivo> Arquivos { get; set; }
 
+    public DbSet<MapaMental> MapasMentais { get; set; }
+    public DbSet<MapaMentalRascunho> MapasMentaisRascunhos { get; set; }
+
+    public DbSet<MapaMentalOperacao> MapasMentaisOperacoes { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfiguration(new MapaMentalConfiguration());
+        modelBuilder.ApplyConfiguration(new MapaMentalRascunhoConfiguration());
+        modelBuilder.Entity<MapaMentalOperacao>(operacao =>
+        {
+            operacao.HasKey(o => new { o.MapaMentalId, o.RevisaoId, o.Id });
+            operacao.Property(o => o.Assinatura).HasMaxLength(64);
+            operacao.HasIndex(o => new { o.MapaMentalId, o.RevisaoId, o.Versao }).IsUnique();
+            operacao.HasOne<MapaMental>().WithMany().HasForeignKey(o => o.MapaMentalId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<Departamento>()
             .HasIndex(d => d.Nome)

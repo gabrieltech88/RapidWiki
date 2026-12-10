@@ -1,0 +1,261 @@
+using MediatR;
+using RapidWiki.Application.Common.Authorization;
+using RapidWiki.Application.Interfaces;
+using RapidWiki.Domain.Entities;
+
+namespace RapidWiki.Application.MapasMentais;
+
+public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario) :
+    IRequestHandler<CriarMapaMental, MapaMentalEmEdicao>,
+    IRequestHandler<ListarMapasMentais, PaginaMapasMentais>,
+    IRequestHandler<ConsultarMapaMental, MapaMentalPublicado>,
+    IRequestHandler<ConsultarMapaMentalParaExportacao, MapaMentalParaExportacao>,
+    IRequestHandler<ConsultarMapaMentalParaEdicao, MapaMentalEmEdicao>,
+    IRequestHandler<AtualizarRascunhoMapaMental, MapaMentalEmEdicao>,
+    IRequestHandler<IniciarRevisaoMapaMental, MapaMentalEmEdicao>,
+    IRequestHandler<PublicarMapaMental, MapaMentalEmEdicao>,
+    IRequestHandler<DescartarRevisaoMapaMental>,
+    IRequestHandler<ExcluirMapaMental>
+{
+    private bool Admin => usuario.IsInRole(Roles.Admin);
+    private Guid? UsuarioLimitado => Admin ? null : usuario.Id;
+
+    public async Task<MapaMentalEmEdicao> Handle(CriarMapaMental request, CancellationToken ct)
+    {
+        ExigirEditor();
+        var dados = await ValidarDadosAsync(request.Dados, await EscopoAsync(ct), ct);
+        var mapa = new MapaMental(usuario.Id, dados.Titulo, dados.Descricao, dados.Json,
+            dados.Departamentos, DateTime.UtcNow);
+        await repositorio.AdicionarAsync(mapa, ct);
+        await repositorio.SalvarAsync(ct);
+        return await ProjetarEdicaoAsync(mapa, ct);
+    }
+
+    public Task<PaginaMapasMentais> Handle(ListarMapasMentais request, CancellationToken ct)
+    {
+        if (request.Rascunhos) ExigirEditor();
+        if (request.Page < 1 || request.Page > int.MaxValue / 8 || request.Search?.Length > 200)
+            throw MapaMentalException.Invalido("Página ou pesquisa inválida.");
+
+        return repositorio.ListarAsync(request with { Search = request.Search?.Trim() }, UsuarioLimitado, ct);
+    }
+
+    public async Task<MapaMentalPublicado> Handle(ConsultarMapaMental request, CancellationToken ct)
+    {
+        var mapa = await repositorio.ConsultarPublicadoAsync(request.Id, UsuarioLimitado, ct)
+            ?? throw MapaMentalException.NaoEncontrado();
+        return await ProjetarPublicadoAsync(mapa, ct);
+    }
+
+    public async Task<MapaMentalParaExportacao> Handle(ConsultarMapaMentalParaExportacao request, CancellationToken ct)
+    {
+        if (request.RevisaoId is { } revisaoId)
+        {
+            var (editavel, _) = await ObterEditavelAsync(request.Id, ct);
+            var revisao = ExigirRevisao(editavel, new VersaoRevisao(revisaoId, request.Versao.GetValueOrDefault()));
+            return new(revisao.Titulo, revisao.Descricao, editavel.Autor.Nome,
+                revisao.Departamentos.Select(d => d.Nome).Order().ToArray(),
+                await ProjetarConteudoAsync(revisao.Conteudo, ct));
+        }
+
+        var mapa = await repositorio.ConsultarPublicadoAsync(request.Id, UsuarioLimitado, ct)
+            ?? throw MapaMentalException.NaoEncontrado();
+        if (request.Versao is { } versao && mapa.VersaoPublicada != versao)
+            throw MapaMentalException.Conflito();
+
+        return new(mapa.Titulo!, mapa.Descricao!, mapa.Autor.Nome, mapa.Departamentos.Select(d => d.Nome).Order().ToArray(),
+            await ProjetarConteudoAsync(mapa.ConteudoPublicado!, ct));
+    }
+
+    public async Task<MapaMentalEmEdicao> Handle(ConsultarMapaMentalParaEdicao request, CancellationToken ct)
+    {
+        var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
+        return await ProjetarEdicaoAsync(mapa, ct);
+    }
+
+    public async Task<MapaMentalEmEdicao> Handle(AtualizarRascunhoMapaMental request, CancellationToken ct)
+    {
+        var (mapa, escopo) = await ObterEditavelAsync(request.Id, ct);
+        var alteracao = request.Alteracao;
+        var rascunho = ExigirRevisao(mapa, new VersaoRevisao(alteracao.RevisaoId, alteracao.Versao));
+        var dados = await ValidarDadosAsync(alteracao.Dados, escopo, ct, rascunho.Conteudo);
+        mapa.AtualizarRascunho(usuario.Id, dados.Titulo, dados.Descricao, dados.Json, dados.Departamentos, DateTime.UtcNow);
+        await repositorio.SalvarAsync(ct);
+        return await ProjetarEdicaoAsync(mapa, ct);
+    }
+
+    public async Task<MapaMentalEmEdicao> Handle(IniciarRevisaoMapaMental request, CancellationToken ct)
+    {
+        var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
+        ExigirVersao(mapa, request.Versao);
+        if (mapa.Rascunho is not null || mapa.VersaoPublicada == 0)
+            throw MapaMentalException.Conflito();
+
+        mapa.IniciarRevisao(usuario.Id, DateTime.UtcNow);
+        await repositorio.SalvarAsync(ct);
+        return await ProjetarEdicaoAsync(mapa, ct);
+    }
+
+    public async Task<MapaMentalEmEdicao> Handle(PublicarMapaMental request, CancellationToken ct)
+    {
+        var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
+        var rascunho = ExigirRevisao(mapa, request.Revisao);
+        await ValidarReferenciasAsync(DocumentoMapaMentalJson.Ler(rascunho.Conteudo), ct);
+        mapa.Publicar(DateTime.UtcNow);
+        await repositorio.SalvarAsync(ct);
+        return await ProjetarEdicaoAsync(mapa, ct);
+    }
+
+    public async Task Handle(DescartarRevisaoMapaMental request, CancellationToken ct)
+    {
+        var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
+        ExigirRevisao(mapa, request.Revisao);
+        if (mapa.VersaoPublicada == 0)
+            throw MapaMentalException.Conflito();
+
+        mapa.DescartarRevisao();
+        await repositorio.SalvarAsync(ct);
+    }
+
+    public async Task Handle(ExcluirMapaMental request, CancellationToken ct)
+    {
+        var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
+        ExigirVersao(mapa, request.Versao);
+        repositorio.Excluir(mapa);
+        await repositorio.SalvarAsync(ct);
+    }
+
+    private void ExigirEditor()
+    {
+        if (!Admin && !usuario.IsInRole(Roles.Editor))
+            throw MapaMentalException.Proibido();
+    }
+
+    private async Task<HashSet<Guid>?> EscopoAsync(CancellationToken ct) =>
+        Admin ? null : await repositorio.ObterDepartamentosDoUsuarioAsync(usuario.Id, ct);
+
+    private async Task<(MapaMental Mapa, HashSet<Guid>? Escopo)> ObterEditavelAsync(Guid id, CancellationToken ct)
+    {
+        ExigirEditor();
+        var papelAtual = await repositorio.ObterEditorAsync(usuario.Id, ct);
+        if (papelAtual is null || papelAtual.Admin != Admin) throw MapaMentalException.Proibido();
+        var mapa = await repositorio.ConsultarParaEdicaoAsync(id, ct)
+            ?? throw MapaMentalException.NaoEncontrado();
+        var escopo = await EscopoAsync(ct);
+        if (escopo is null) return (mapa, null);
+
+        // Em publicados, o escopo oficial também protege a existência da revisão.
+        var visiveis = mapa.VersaoPublicada > 0 ? mapa.Departamentos : mapa.Rascunho!.Departamentos;
+        if (!visiveis.Any(departamento => escopo.Contains(departamento.Id)))
+            throw MapaMentalException.NaoEncontrado();
+
+        if (mapa.Departamentos.Any(d => !escopo.Contains(d.Id)) ||
+            mapa.Rascunho?.Departamentos.Any(d => !escopo.Contains(d.Id)) == true)
+            throw MapaMentalException.Proibido();
+
+        return (mapa, escopo);
+    }
+
+    private static void ExigirVersao(MapaMental mapa, long versao)
+    {
+        if (versao < 1) throw MapaMentalException.Invalido("Informe uma versão positiva.");
+        if (mapa.Versao != versao) throw MapaMentalException.Conflito();
+    }
+
+    private static MapaMentalRascunho ExigirRevisao(MapaMental mapa, VersaoRevisao revisao)
+    {
+        if (revisao.RevisaoId == Guid.Empty)
+            throw MapaMentalException.Invalido("Informe o identificador da revisão.");
+        ExigirVersao(mapa, revisao.Versao);
+        if (mapa.Rascunho is not { } rascunho || rascunho.Id != revisao.RevisaoId)
+            throw MapaMentalException.Conflito();
+
+        return rascunho;
+    }
+
+    private async Task<(string Titulo, string Descricao, string Json, IReadOnlyList<Departamento> Departamentos)>
+        ValidarDadosAsync(DadosMapaMental dados, HashSet<Guid>? escopo, CancellationToken ct, string? anterior = null)
+    {
+        var titulo = dados.Titulo?.Trim();
+        var descricao = dados.Descricao?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(titulo) || titulo.Length > 200 || descricao.Length > 2000)
+            throw MapaMentalException.Invalido("O título deve ter de 1 a 200 caracteres e a descrição até 2.000.");
+
+        var ids = dados.DepartamentosIds;
+        if (ids is not { Count: >= 1 and <= 32 } || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Count)
+            throw MapaMentalException.Invalido("Informe de 1 a 32 departamentos distintos.");
+
+        if (escopo is not null && !escopo.IsSupersetOf(ids))
+            throw MapaMentalException.Proibido();
+
+        var departamentos = await repositorio.ObterDepartamentosAsync(ids, ct);
+        if (departamentos.Count != ids.Count)
+            throw MapaMentalException.Invalido("Um ou mais departamentos não existem.");
+
+        var documento = DocumentoMapaMentalJson.Validar(dados.Conteudo);
+        await ValidarReferenciasAsync(documento, ct);
+
+        if (anterior is not null)
+            documento = await PreservarVinculosOcultosAsync(documento, DocumentoMapaMentalJson.Ler(anterior), ct);
+
+        return (titulo, descricao, DocumentoMapaMentalJson.Serializar(documento), departamentos);
+    }
+
+    private async Task<DocumentoMapaMental> PreservarVinculosOcultosAsync(DocumentoMapaMental documento,
+        DocumentoMapaMental anterior, CancellationToken ct)
+    {
+        var acessiveis = await repositorio.ObterProcedimentosPublicadosAcessiveisAsync(
+            UsuarioLimitado, Referencias(anterior), ct);
+        var ocultos = anterior.Nos
+            .Where(no => no.ProcedimentoId is { } id && !acessiveis.Contains(id))
+            .ToDictionary(no => no.Id, no => no.ProcedimentoId);
+
+        return documento with
+        {
+            Nos = documento.Nos.Select(no => no.ProcedimentoId is null && ocultos.TryGetValue(no.Id, out var id)
+                ? no with { ProcedimentoId = id }
+                : no).ToArray()
+        };
+    }
+
+    private async Task ValidarReferenciasAsync(DocumentoMapaMental documento, CancellationToken ct)
+    {
+        var ids = Referencias(documento);
+        var acessiveis = await repositorio.ObterProcedimentosPublicadosAcessiveisAsync(UsuarioLimitado, ids, ct);
+        if (ids.Length != acessiveis.Count)
+            throw MapaMentalException.Invalido("Um ou mais procedimentos vinculados estão indisponíveis.");
+    }
+
+    private static Guid[] Referencias(DocumentoMapaMental documento) => documento.Nos
+        .Select(no => no.ProcedimentoId).OfType<Guid>().Distinct().ToArray();
+
+    private async Task<DocumentoMapaMental> ProjetarConteudoAsync(string json, CancellationToken ct)
+    {
+        var documento = DocumentoMapaMentalJson.Ler(json);
+        var ids = Referencias(documento);
+        var acessiveis = await repositorio.ObterProcedimentosPublicadosAcessiveisAsync(UsuarioLimitado, ids, ct);
+        return documento with
+        {
+            Nos = documento.Nos.Select(no => no.ProcedimentoId is { } id && !acessiveis.Contains(id)
+                ? no with { ProcedimentoId = null }
+                : no).ToArray()
+        };
+    }
+
+    private async Task<MapaMentalPublicado> ProjetarPublicadoAsync(MapaMental mapa, CancellationToken ct) =>
+        new(new ItemMapaMental(mapa.Id, mapa.Titulo!, mapa.Descricao!,
+            new AutorMapaMental(mapa.AutorId, mapa.Autor.Nome), mapa.CriadoEm, mapa.PublicadoEm!.Value,
+            mapa.VersaoPublicada), mapa.Departamentos.Select(d => d.Id).ToArray(),
+            await ProjetarConteudoAsync(mapa.ConteudoPublicado!, ct));
+
+    private async Task<MapaMentalEmEdicao> ProjetarEdicaoAsync(MapaMental mapa, CancellationToken ct)
+    {
+        var publicado = mapa.VersaoPublicada == 0 ? null : await ProjetarPublicadoAsync(mapa, ct);
+        var rascunho = mapa.Rascunho;
+        return new MapaMentalEmEdicao(mapa.Id, mapa.Versao, mapa.VersaoPublicada, publicado, rascunho is null
+            ? null
+            : new RascunhoMapaMental(rascunho.Id, rascunho.Titulo, rascunho.Descricao, rascunho.EditorId,
+                rascunho.CriadoEm, rascunho.AtualizadoEm, rascunho.Departamentos.Select(d => d.Id).ToArray(),
+                await ProjetarConteudoAsync(rascunho.Conteudo, ct)));
+    }
+}

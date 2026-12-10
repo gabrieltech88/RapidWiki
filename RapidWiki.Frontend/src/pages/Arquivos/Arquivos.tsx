@@ -1,3 +1,4 @@
+import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import {
@@ -508,6 +509,8 @@ export function Arquivos() {
                 )}
             </header>
 
+
+            <DepartmentSections departmentId={department.id} active="arquivos" />
 
             <div
                 className={

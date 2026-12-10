@@ -61,3 +61,18 @@ Pendências de confirmação operacional
 - Mecanismo de injeção de configuração sensível e permissões do serviço.
 - Procedimento de backup e restauração de MySQL, imagens e arquivos, incluindo como preservar a consistência entre eles.
 - Sequência autorizada de atualização, validação pós-publicação e rollback, incluindo compatibilidade de schema.
+
+## SignalR para mapas mentais
+
+Na publicação do módulo, confira o backup e a conexão MySQL antes de iniciar o serviço. A inicialização aplica `20261210134108_AddMapasMentais` e `20261210150734_AddOperacoesColaborativas`. Confirme as duas no histórico do EF Core antes de liberar a aplicação. Verifique também a licença QuestPDF usada para exportar mapas.
+
+A SPA em produção usa o mesmo domínio HTTPS e a base `/app/v1`. Encaminhe a negociação e o upgrade WebSocket do Hub antes de regras mais genéricas. Exemplo para Apache com `mod_proxy_http` e suporte a upgrade (2.4.47 ou posterior):
+
+```apache
+ProxyPass        "/app/v1/hubs/mind-maps" "http://127.0.0.1:8018/app/v1/hubs/mind-maps" upgrade=websocket timeout=120
+ProxyPassReverse "/app/v1/hubs/mind-maps" "http://127.0.0.1:8018/app/v1/hubs/mind-maps"
+```
+
+Em versões anteriores, use `mod_proxy_wstunnel` apenas para requisições de upgrade e mantenha a negociação em HTTP. Confirme que a regra preserva caminho, host e cookie de autenticação e que o backend reconhece corretamente o protocolo HTTPS encaminhado pelo proxy. Mantenha o HTTP interno restrito à máquina e verifique a resposta `101` no navegador após autenticar. Use a origem da SPA permitida pela API. Preserve limites de timeout acima do intervalo de keepalive. Mudanças no Apache e em produção exigem autorização.
+
+As sessões, cursores e bloqueios são efêmeros em uma única instância da API. O MySQL conserva o rascunho e recibos após reinício. O protocolo depende de uma instância para serialização e entrega de eventos. Para escalar, será necessário projetar coordenação compartilhada.

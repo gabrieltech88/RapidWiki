@@ -26,6 +26,10 @@ sequenceDiagram
 
 No login e na restauração da sessão, o serviço valida os campos de `GET /auth/me` antes de repassar o perfil ao contexto. O mapeamento usa `nome` como `name` e `deveAlterarSenha` como `mustChangePassword`. Durante a restauração, a guarda exibe a tela de carregamento. Se a consulta falhar ou o corpo vier fora do contrato, o contexto fica sem usuário.
 
+## Acesso a mapas mentais
+
+A edição exige acesso a todos os departamentos oficiais e da revisão, com acesso global para Admin. A leitura publicada exige ao menos um departamento em comum. Veja [autorização do módulo](mind-maps.md#autorização-e-revisão).
+
 ## Perfis e escopo de acesso
 
 | Perfil | Acesso observado |

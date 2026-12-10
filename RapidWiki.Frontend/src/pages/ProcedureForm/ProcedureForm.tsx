@@ -22,6 +22,7 @@ import {
     useBlocker,
     useNavigate,
     useParams,
+    useSearchParams,
 } from "react-router";
 
 import { Dialog } from "@base-ui/react/dialog";
@@ -74,10 +75,12 @@ function statusLabelToValue(
 
 export function ProcedureForm() {
     const { procedureId } = useParams();
-    return <ProcedureFormPage key={procedureId ?? "new"} procedureId={procedureId} />;
+    const [search] = useSearchParams();
+    const department = procedureId ? null : search.get("department");
+    return <ProcedureFormPage key={procedureId ?? `new-${department ?? ""}`} procedureId={procedureId} department={department} />;
 }
 
-function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
+function ProcedureFormPage({ procedureId, department }: { procedureId?: string; department: string | null }) {
     const navigate = useNavigate();
     const notify = useToast();
 
@@ -191,7 +194,9 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
                     departmentsData
                 );
 
-                let initialForm = EMPTY_FORM;
+                let initialForm = department && departmentsData.some(item => item.id === department)
+                    ? { ...EMPTY_FORM, departmentIds: [department] }
+                    : EMPTY_FORM;
                 if (procedureId) {
                     const procedure =
                         await getProcedureForEdit(
@@ -259,6 +264,7 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
         };
     }, [
         procedureId,
+        department,
         loadKey,
     ]);
 

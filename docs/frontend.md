@@ -26,18 +26,23 @@ Sessão e tema usam React Context. Estado de tela e formulário usa hooks locais
 | `/departments` | Catálogo de departamentos acessíveis, com pesquisa por nome e filtros Todos e Favoritos |
 | `/departments/:departmentId`, `/departments/:departmentId/procedures` | Procedimentos do departamento |
 | `/procedures/:procedureId`, `/procedures/:procedureId/edit`, `/procedures/new` | Leitura, edição e criação |
-| `/drafts`, `/procedures/drafts` | Rascunhos |
+| `/drafts`, `/procedures/drafts` | Rascunhos de procedimentos |
+| `/drafts/mind-maps` | Rascunhos e revisões de mapas mentais |
+| `/departments/:departmentId/mind-maps` | Catálogo de mapas mentais do departamento |
+| `/mind-maps/new`, `/mind-maps/:mindMapId`, `/mind-maps/:mindMapId/edit` | Criação, leitura e edição de mapas mentais |
 | `/departments/:departmentId/arquivos`, `/arquivos/novo` | Lista de arquivos e envio |
 | `/documentation-standard` | Página do padrão de documentação |
 | `/admin` | Administração de usuários e departamentos |
 
 `ProtectedRoute` envolve o layout principal e decide entre tela de carregamento, login, troca de senha ou rota interna. A sidebar e telas de escrita usam o perfil para apresentar ações. As permissões efetivas vêm da API.
 
+Endereços sem rota exibem a página **Página não encontrada**, com um link para voltar ao início.
+
 ## Navegação e favoritos
 
-A Sidebar reúne Acesso rápido, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Cada departamento favorito oferece atalhos para as rotas de procedimentos e arquivos.
+A Sidebar reúne Acesso rápido, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Os cards de departamentos e os favoritos oferecem atalhos para Procedimentos, Mapas mentais e Arquivos. O menu **Criar** reutiliza os formulários existentes para procedimentos, mapas mentais e envio de arquivos, conforme o perfil. Em uma rota de departamento, o formulário usa esse departamento como seleção inicial após confirmar que ele é elegível.
 
-Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e o azul identifica apenas o atalho de Procedimentos ou Arquivos da página ativa.
+Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e a cor de destaque identifica o atalho da página ativa.
 
 O catálogo usa a listagem de departamentos acessíveis da API. `DepartmentFavoritesProvider` é montado no layout protegido com a chave da conta autenticada e consulta os favoritos da sessão. Após a confirmação da API, atualiza a estrela no catálogo e os atalhos da Sidebar usando o mesmo estado. Logout e troca de conta descartam esse estado. A preferência fica no MySQL e é recuperada ao iniciar outra sessão.
 
@@ -61,6 +66,15 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 Na página de leitura, **Exportar PDF** ocupa a mesma área das demais ações e também aparece para o perfil de leitura. O botão apresenta o estado de carregamento e fica indisponível enquanto existe um download em andamento. A troca de página cancela a requisição pendente.
 
 O serviço usa o cliente Axios autenticado, recebe um Blob e inicia o download com o nome do cabeçalho `Content-Disposition`, incluindo nomes UTF-8. Falhas na exportação ou no download acionam o toast de erro do layout protegido.
+
+## Mapas mentais
+
+O canvas suporta documentos v1/v2, edição livre, seleção múltipla e presença do SignalR. Os nós definem pontos de conexão a partir do contorno da forma. O editor de conexões mantém a linha visível durante o ajuste de extremidades e trajetos. As prévias de gestos ficam em memória. O autosave transmite somente alterações confirmadas pelo gesto, por elemento. O texto em edição fica no próprio nó e a versão publicada continua disponível via REST. Veja [Mapas mentais](mind-maps.md).
+
+
+O catálogo e a criação usam os padrões da SPA e o cliente Axios existente. O editor e a visualização carregam React Flow sob demanda. A edição usa a revisão compartilhada com proteção contra alterações pendentes, histórico local e organização pelo ELK.js em Web Worker. O catálogo de procedimentos para vinculação filtra publicados e respeita o escopo da API. Na edição e na leitura, o título autorizado abre em nova aba. Veja os [fluxos e adaptadores de mapas mentais](mind-maps.md#catálogo-editor-e-leitura).
+
+O menu **Exportar** aparece na leitura e na edição. O frontend usa o cliente Axios autenticado para receber o PDF ou o SVG da versão esperada. O PNG é produzido em Canvas API com o tamanho de saída limitado antes da decodificação do SVG. O menu informa a escala compatível quando o tamanho solicitado excede o limite e impede downloads simultâneos. No editor, a exportação aguarda o envio pendente do SignalR.
 
 ## Notificações
 
