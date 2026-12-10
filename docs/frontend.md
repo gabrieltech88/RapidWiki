@@ -50,7 +50,8 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 ## Editor, imagens e visualização
 
 - O `SimpleEditor` usa Tiptap e extensões de formatação, listas, tabelas, links e imagens. A edição grava `JSON.stringify(editor.getJSON())` no campo de conteúdo e carrega JSON existente ou Markdown legado.
-- A página `Procedure` lê JSON usando um editor Tiptap de leitura e renderiza o fallback Markdown com React Markdown e `remark-gfm`.
+- A página `Procedure` renderiza o JSON com o schema do Tiptap em HTML estático. O navegador controla a seleção e a cópia nativas, inclusive dentro de tabelas e blocos de código. O fallback Markdown usa React Markdown e `remark-gfm`. Nos dois formatos, o botão **Copiar código** envia o texto integral do bloco para a área de transferência e informa o resultado pelo toast.
+- No editor, selecione a imagem para exibir as oito alças. As alças centrais ajustam um único eixo. Os cantos preservam a proporção original, com ajuste livre ao segurar Shift. A largura fica limitada à área de edição. Ao soltar a alça, a edição grava `width` e `height` em pixels nos atributos existentes do nó `image`. O arquivo armazenado e o alinhamento permanecem intactos. Imagens antigas sem dimensões usam o tamanho natural limitado pela área disponível. A leitura e o QuestPDF reaproveitam as dimensões salvas dentro dos respectivos limites de layout.
 - O upload valida o arquivo, envia ao endpoint de imagem, recompõe a URL com a base da API e verifica o carregamento da imagem antes de inseri-la. Nós `imageUpload` representam uploads temporários. O formulário bloqueia o salvamento com upload pendente e a leitura remove placeholders legados.
 - `ProcedureForm` usa `useBlocker` e `beforeunload` para proteger edições não salvas. Visualização e formulário usam endpoints diferentes para que uma revisão de publicado apareça na edição mantendo a versão publicada na tela de leitura dos usuários autorizados.
 

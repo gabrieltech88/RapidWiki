@@ -284,8 +284,16 @@ internal sealed class ProcedurePdfLayout(ProcedurePdfContent content, Cancellati
             "right" => container.AlignRight(),
             _ => container.AlignLeft(),
         };
-        container.MaxWidth(width).MaxHeight(Math.Min(height, 205f * 72 / 25.4f))
-            .Image(image).FitArea().WithCompressionQuality(ImageCompressionQuality.High);
+        container = container.MaxWidth(width).MaxHeight(Math.Min(height, 205f * 72 / 25.4f));
+        if (element.HasAttribute("width") && element.HasAttribute("height"))
+        {
+            container.AspectRatio(width / height, AspectRatioOption.FitArea)
+                .Image(image).FitUnproportionally().WithCompressionQuality(ImageCompressionQuality.High);
+        }
+        else
+        {
+            container.Image(image).FitArea().WithCompressionQuality(ImageCompressionQuality.High);
+        }
     }
 
     private Image? GetImage(string key)
