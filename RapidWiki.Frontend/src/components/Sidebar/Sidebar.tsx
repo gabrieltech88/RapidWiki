@@ -1,3 +1,5 @@
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
 import {
@@ -72,6 +74,7 @@ function SidebarLink({ to, label, icon, collapsed, onClick, legacyActive }: {
 
 function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () => void }) {
     const { user, isLoading, logout } = useAuth();
+    const notify = useToast();
     const { theme, toggleTheme } = useTheme();
 
     if (isLoading || !user) {
@@ -86,8 +89,9 @@ function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () 
         onClose?.();
         try {
             await logout();
-        } catch {
-            // O AuthProvider limpa a sessão local mesmo quando a API de logout falha.
+        } catch (error) {
+            const message = getOperationError(error, "Não foi possível encerrar a sessão no servidor.");
+            if (message) notify({ type: "error", message });
         }
     }
 

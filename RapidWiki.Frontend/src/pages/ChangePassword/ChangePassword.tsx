@@ -1,3 +1,5 @@
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import {
     useState,
     type FormEvent,
@@ -24,10 +26,12 @@ import {
 import styles from "./ChangePassword.module.css";
 
 export function ChangePassword() {
+    const notify = useToast();
     const {
         user,
         isAuthenticated,
         isLoading,
+        refreshUser,
     } = useAuth();
 
     const [currentPassword, setCurrentPassword] =
@@ -80,6 +84,7 @@ export function ChangePassword() {
         event: FormEvent<HTMLFormElement>
     ) {
         event.preventDefault();
+        if (saving) return;
 
         if (
             !currentPassword ||
@@ -124,16 +129,18 @@ export function ChangePassword() {
                 newPassword,
             });
 
-            window.location.replace("/");
+            notify({ type: "success", message: "Senha alterada com sucesso." });
+            await refreshUser();
         } catch (error) {
-            console.error(
-                "Erro ao alterar senha:",
-                error
+            const message = getOperationError(
+                error,
+                "Não foi possível alterar a senha.",
+                "Verifique a senha atual e os requisitos da nova senha.",
             );
-
-            setError(
-                "Não foi possível alterar a senha. Verifique a senha atual e os requisitos da nova senha."
-            );
+            if (message) {
+                setError(message);
+                notify({ type: "error", message });
+            }
         } finally {
             setSaving(false);
         }

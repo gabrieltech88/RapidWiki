@@ -54,23 +54,16 @@ export interface UploadOptions {
     onProgress: (event: { progress: number }) => void,
     signal: AbortSignal
   ) => Promise<string>
-  /**
-   * Callback triggered when a file is uploaded successfully
-   * @param {string} url - URL of the successfully uploaded file
-   * @optional
-   */
-  onSuccess?: (url: string) => void
-  /**
-   * Callback triggered when an error occurs during upload
-   * @param {Error} error - The error that occurred
-   * @optional
-   */
-  onError?: (error: Error) => void
 }
 
 /**
  * Custom hook for managing multiple file uploads with progress tracking and cancellation
  */
+type UploadResult =
+  | { url: string; file: File; signal: AbortSignal }
+  | { error: string; signal?: AbortSignal }
+  | null
+
 function useFileUpload(options: UploadOptions) {
   const [fileItems, setFileItems] = useState<FileItem[]>([])
   const controllers = useRef(new Map<string, AbortController>())
@@ -85,13 +78,9 @@ function useFileUpload(options: UploadOptions) {
     }
   }, [])
 
-  const uploadFile = async (file: File): Promise<{ url: string; file: File; signal: AbortSignal } | null> => {
+  const uploadFile = async (file: File): Promise<UploadResult> => {
     if (file.size > options.maxSize) {
-      const error = new Error(
-        `A imagem deve possuir no máximo ${options.maxSize / 1024 / 1024} MB.`
-      )
-      options.onError?.(error)
-      return null
+      return { error: `A imagem deve possuir no máximo ${options.maxSize / 1024 / 1024} MB.` }
     }
 
     const abortController = new AbortController()
@@ -110,7 +99,7 @@ function useFileUpload(options: UploadOptions) {
 
     try {
       if (!options.upload) {
-        throw new Error("Upload function is not defined")
+        throw new Error("O envio de imagens está indisponível.")
       }
 
       const url = await options.upload(
@@ -125,7 +114,7 @@ function useFileUpload(options: UploadOptions) {
         abortController.signal
       )
 
-      if (!url) throw new Error("Upload failed: No URL returned")
+      if (!url) throw new Error("Não foi possível carregar a imagem enviada.")
 
       if (!abortController.signal.aborted) {
         setFileItems((prev) =>
@@ -135,7 +124,6 @@ function useFileUpload(options: UploadOptions) {
               : item
           )
         )
-        options.onSuccess?.(url)
         return { url, file, signal: abortController.signal }
       }
 
@@ -149,34 +137,25 @@ function useFileUpload(options: UploadOptions) {
               : item
           )
         )
-        options.onError?.(
-          error instanceof Error ? error : new Error("Upload failed")
-        )
+        return {
+          error: error instanceof Error ? error.message : "Não foi possível enviar a imagem.",
+          signal: abortController.signal,
+        }
       }
       return null
     }
   }
 
-  const uploadFiles = async (files: File[]) => {
-    if (uploading.current) return []
-    if (!files || files.length === 0) {
-      options.onError?.(new Error("Selecione uma imagem para enviar."))
-      return []
-    }
+  const uploadFiles = async (files: File[]): Promise<UploadResult[]> => {
+    if (uploading.current || files.length === 0) return []
 
     if (options.limit && files.length > options.limit) {
-      options.onError?.(
-        new Error(
-          `Selecione no máximo ${options.limit} imagens por envio.`
-        )
-      )
-      return []
+      return [{ error: `Selecione no máximo ${options.limit} imagens por envio.` }]
     }
 
     uploading.current = true
     try {
-      const results = await Promise.all(files.map(uploadFile))
-      return results.filter((result) => result !== null).filter(({ signal }) => !signal.aborted)
+      return await Promise.all(files.map(uploadFile))
     } finally {
       controllers.current.clear()
       uploading.current = false
@@ -434,24 +413,29 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
     limit,
     accept,
     upload: extension.options.upload,
-    onSuccess: extension.options.onSuccess,
-    onError: extension.options.onError,
   }
 
   const { fileItems, uploadFiles, removeFileItem, clearAllFiles } =
     useFileUpload(uploadOptions)
 
   const handleUpload = async (files: File[]) => {
-    const images = await uploadFiles(files)
+    const results = (await uploadFiles(files))
+      .filter((result) => result !== null)
+      .filter((result) => !result.signal?.aborted)
     const { editor } = props
+    if (!results.length || editor.isDestroyed) return
 
-    if (!images.length || editor.isDestroyed) {
-      return
-    }
+    const images = results.filter((result) => "url" in result)
+    const errors = [...new Set(results.flatMap((result) => "error" in result ? [result.error] : []))]
 
     const pos = props.getPos()
     const placeholder = isValidPosition(pos) ? editor.state.doc.nodeAt(pos) : null
     if (!isValidPosition(pos) || placeholder?.type.name !== extension.name) {
+      return
+    }
+
+    if (!images.length) {
+      extension.options.onComplete?.(0, errors)
       return
     }
 
@@ -479,8 +463,11 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
       editor.commands.focus()
     } catch {
       clearAllFiles()
-      extension.options.onError?.(new Error("Não foi possível inserir a imagem no editor."))
+      extension.options.onComplete?.(0, [...errors, "Não foi possível inserir as imagens no editor."])
+      return
     }
+
+    extension.options.onComplete?.(images.length, errors)
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

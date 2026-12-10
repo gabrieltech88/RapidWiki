@@ -11,6 +11,8 @@ Siga as [instruções da raiz](../AGENTS.md). Consulte [Frontend](../docs/fronte
 - Reaproveite componentes e estilos. Preserve identidade visual, tokens de tema, tipografia, espaçamento, responsividade, foco visível e navegação por teclado. Use CSS Modules e SCSS conforme a convenção da área. Alterações de design exigem solicitação.
 - Cubra carregamento, erro, lista vazia e feedback de escrita. Confirme ações destrutivas e proteja alterações pendentes quando aplicável. Evite estado redundante, requisições duplicadas e efeitos suscetíveis a respostas fora de ordem.
 
+- Use `useToast` para o resultado de ações explícitas e `getOperationError` para interpretar falhas HTTP e cancelamentos. Preserve validações, carregamentos e confirmações. Agrupe o resultado de envios em lote. Consulte [Notificações](../docs/frontend.md#notificações).
+
 ## Editor e visualização
 
 - Examine o `SimpleEditor`, a visualização em `Procedure` e as extensões Tiptap antes de mudar o editor. Preserve JSON existente, leitura de Markdown legado, imagens, tabelas, formatação e links para anexos.

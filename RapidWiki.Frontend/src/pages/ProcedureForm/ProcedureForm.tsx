@@ -1,3 +1,5 @@
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import {
     useCallback,
     useEffect,
@@ -77,6 +79,7 @@ export function ProcedureForm() {
 
 function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
     const navigate = useNavigate();
+    const notify = useToast();
 
     const { hasRole } = useAuth();
 
@@ -386,6 +389,20 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
             return;
         }
 
+        let action = "atualizar o procedimento";
+        let success = "Procedimento atualizado com sucesso.";
+
+        if (form.status === 0) {
+            action = "salvar o rascunho";
+            success = "Rascunho salvo com sucesso.";
+        } else if (!procedureId) {
+            action = "criar o procedimento";
+            success = "Procedimento criado e publicado com sucesso.";
+        } else if (savedForm.status === 0) {
+            action = "publicar o procedimento";
+            success = "Procedimento publicado com sucesso.";
+        }
+
         setSaving(true);
         setError("");
 
@@ -405,6 +422,7 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
                     );
             }
 
+            notify({ type: "success", message: success });
             setSavedForm(form);
             setInitialEditorContent(form.content);
             navigatingAfterSave.current = true;
@@ -414,14 +432,11 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
                 navigatingAfterSave.current = false;
             }
         } catch (error) {
-            console.error(
-                "Erro ao salvar procedimento:",
-                error
-            );
-
-            setError(
-                "Não foi possível salvar o procedimento."
-            );
+            const message = getOperationError(error, `Não foi possível ${action}.`);
+            if (message) {
+                setError(message);
+                notify({ type: "error", message });
+            }
         } finally {
             setSaving(false);
         }

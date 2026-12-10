@@ -1,3 +1,5 @@
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import {
     ArrowLeft,
     Check,
@@ -79,6 +81,7 @@ function formatFileSize(
 
 
 export function ArquivoForm() {
+    const notify = useToast();
     const {
         hasRole,
     } = useAuth();
@@ -132,11 +135,6 @@ export function ArquivoForm() {
     const [
         error,
         setError,
-    ] = useState("");
-
-    const [
-        success,
-        setSuccess,
     ] = useState("");
 
 
@@ -194,43 +192,16 @@ export function ArquivoForm() {
     ]);
 
 
-    function validateFile(
-        selectedFile: File
-    ): boolean {
-        if (
-            selectedFile.size >
-            MAX_FILE_SIZE
-        ) {
-            setError(
-                "O arquivo deve possuir no máximo 50 MB."
-            );
+    function validateFile(selectedFile: File): string | null {
+        if (!selectedFile.size) return "Selecione um arquivo que não esteja vazio.";
+        if (selectedFile.size > MAX_FILE_SIZE) return "O arquivo deve possuir no máximo 50 MB.";
 
-            return false;
+        const extension = selectedFile.name.split(".").pop()?.toLowerCase();
+        if (!extension || !ALLOWED_EXTENSIONS.includes(extension)) {
+            return "Formato de arquivo não permitido.";
         }
 
-        const extension =
-            selectedFile.name
-                .split(".")
-                .pop()
-                ?.toLowerCase();
-
-        if (
-            !extension ||
-            !ALLOWED_EXTENSIONS.includes(
-                extension
-            )
-        ) {
-            setError(
-                "Formato de arquivo não permitido."
-            );
-
-            return false;
-        }
-
-        setError("");
-        setSuccess("");
-
-        return true;
+        return null;
     }
 
 
@@ -241,17 +212,17 @@ export function ArquivoForm() {
             return;
         }
 
-        if (
-            !validateFile(
-                selectedFile
-            )
-        ) {
+        const message = validateFile(selectedFile);
+        if (message) {
+            setError(message);
+            notify({ type: "warning", message });
+            setFile(null);
+            if (inputRef.current) inputRef.current.value = "";
             return;
         }
 
-        setFile(
-            selectedFile
-        );
+        setError("");
+        setFile(selectedFile);
     }
 
 
@@ -289,7 +260,6 @@ export function ArquivoForm() {
         );
 
         setError("");
-        setSuccess("");
     }
 
 
@@ -297,6 +267,7 @@ export function ArquivoForm() {
         event: React.FormEvent<HTMLFormElement>
     ) {
         event.preventDefault();
+        if (saving) return;
 
         if (!file) {
             setError(
@@ -319,7 +290,6 @@ export function ArquivoForm() {
 
         setSaving(true);
         setError("");
-        setSuccess("");
 
         try {
             await uploadArquivo(
@@ -327,9 +297,7 @@ export function ArquivoForm() {
                 selectedDepartmentIds
             );
 
-            setSuccess(
-                "Arquivo enviado com sucesso."
-            );
+            notify({ type: "success", message: "Arquivo enviado com sucesso." });
 
             setFile(null);
 
@@ -350,14 +318,15 @@ export function ArquivoForm() {
                     "";
             }
         } catch (error) {
-            console.error(
-                "Erro ao enviar arquivo:",
-                error
+            const message = getOperationError(
+                error,
+                "Não foi possível enviar o arquivo.",
+                "O arquivo ou os departamentos selecionados são inválidos.",
             );
-
-            setError(
-                "Não foi possível enviar o arquivo."
-            );
+            if (message) {
+                setError(message);
+                notify({ type: "error", message });
+            }
         } finally {
             setSaving(false);
         }
@@ -710,19 +679,6 @@ export function ArquivoForm() {
                     </div>
                 )}
 
-                {success && (
-                    <div
-                        className={
-                            styles.success
-                        }
-                    >
-                        <Check
-                            size={17}
-                        />
-
-                        {success}
-                    </div>
-                )}
 
                 <div
                     className={

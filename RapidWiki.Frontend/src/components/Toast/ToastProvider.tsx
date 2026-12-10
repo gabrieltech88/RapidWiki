@@ -52,7 +52,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
     const notify = useCallback((toast: ToastMessage) => {
         const id = nextId.current++;
-        setToasts((current) => [...current, { ...toast, id }]);
+        setToasts((current) =>
+            current.some((entry) => entry.type === toast.type && entry.message === toast.message)
+                ? current
+                : [...current, { ...toast, id }],
+        );
     }, []);
 
     function remove(id: number) {

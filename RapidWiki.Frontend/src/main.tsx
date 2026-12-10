@@ -1,3 +1,4 @@
+import { ToastProvider } from "@/components/Toast/ToastProvider";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -14,7 +15,9 @@ createRoot(
     <StrictMode>
         <ThemeProvider>
             <AuthProvider>
-                <App />
+                <ToastProvider>
+                    <App />
+                </ToastProvider>
             </AuthProvider>
         </ThemeProvider>
     </StrictMode>

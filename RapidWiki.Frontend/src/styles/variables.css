@@ -1,6 +1,6 @@
 :root {
-    --color-background: #ffffff;
-    --color-background-secondary: #fafafa;
+    --color-background: #f7f8fa;
+    --color-background-secondary: #ffffff;
     --color-background-tertiary: #f4f4f5;
 
     --color-text-primary: #18181b;
@@ -30,6 +30,8 @@
     --color-special: #a855f7;
 
     --color-text-selection: rgba(37, 99, 235, 0.18);
+    --color-reader-selection-background: #1d4ed8;
+    --color-reader-selection-text: #ffffff;
 
     --color-focus-ring: rgba(37, 99, 235, 0.22);
 
@@ -82,6 +84,8 @@
     --color-special: #a855f7;
 
     --color-text-selection: rgba(59, 130, 246, 0.25);
+    --color-reader-selection-background: #93c5fd;
+    --color-reader-selection-text: #172554;
 
     --color-focus-ring: rgba(59, 130, 246, 0.3);
 }
