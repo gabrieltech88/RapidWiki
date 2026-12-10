@@ -1,3 +1,4 @@
+import { DraftSections } from "@/components/DepartmentSections/DepartmentSections";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import { useEffect, useState } from "react";
@@ -160,6 +161,8 @@ export function Drafts() {
                 </p>
             </header>
 
+
+            <DraftSections active="procedures" />
 
             <div className={styles.sectionHeader}>
                 <span>

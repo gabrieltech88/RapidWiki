@@ -1,4 +1,4 @@
-import { Files, FileText, LoaderCircle, Search, Star } from "lucide-react";
+import { Building2, ChevronRight, Files, FileText, LoaderCircle, Network, Search, Star } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 
@@ -173,6 +173,7 @@ export function Departments() {
                             return (
                                 <li key={department.id} className={styles.card}>
                                     <div className={styles.cardHeader}>
+                                        <span className={styles.departmentIcon}><Building2 size={18} aria-hidden="true" /></span>
                                         <h2>{department.name}</h2>
                                         <button
                                             className={styles.favoriteButton}
@@ -190,12 +191,14 @@ export function Departments() {
                                         </button>
                                     </div>
                                     <div className={styles.cardActions}>
-                                        <Link to={`${path}/procedures`} aria-label={`Procedimentos de ${department.name}`}>
-                                            <FileText size={16} aria-hidden="true" /> Procedimentos
-                                        </Link>
-                                        <Link to={`${path}/arquivos`} aria-label={`Arquivos de ${department.name}`}>
-                                            <Files size={16} aria-hidden="true" /> Arquivos
-                                        </Link>
+                                        {([["procedures", "Procedimentos", FileText], ["mind-maps", "Mapas mentais", Network],
+                                            ["arquivos", "Arquivos", Files]] as const).map(([route, label, Icon]) =>
+                                            <Link key={route} to={`${path}/${route}`} aria-label={`${label} de ${department.name}`}>
+                                                <Icon size={16} aria-hidden="true" />
+                                                <span>{label}</span>
+                                                <ChevronRight size={14} aria-hidden="true" />
+                                            </Link>
+                                        )}
                                     </div>
                                 </li>
                             );

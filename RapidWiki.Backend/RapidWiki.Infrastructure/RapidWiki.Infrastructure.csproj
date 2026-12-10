@@ -19,6 +19,7 @@
     <PackageReference Include="AngleSharp" Version="1.11.1" />
     <PackageReference Include="Markdig" Version="1.6.0" />
     <EmbeddedResource Include="Services/ProcedurePdf/logo_rapid.png" />
+    <EmbeddedResource Include="../../RapidWiki.Frontend/src/lib/mind-map-shapes.json" LogicalName="RapidWiki.MindMapShapes.json" />
 
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
 

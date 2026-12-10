@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RapidWiki.Api.ExceptionHandlers;
 using RapidWiki.Application.AdicionarDepartamentoFavorito;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateDepartamento;
@@ -75,6 +76,7 @@ public class DepartamentoController : ControllerBase
     }
 
     [Authorize(Roles = $"{Roles.Admin}")]
+    [MapaMentalExceptionFilter]
     [HttpDelete("delete_departamento/{id:guid}")]
     public async Task<IActionResult> DeleteDepartamento([FromRoute] Guid id)
     {

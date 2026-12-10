@@ -2,6 +2,13 @@
 
 A RapidWiki usa MySQL com EF Core 9.0.19 e o provedor Pomelo 9.0.0. `AddInfrastructure` lê `ConnectionStrings:DefaultConnection` e detecta a versão do servidor com `ServerVersion.AutoDetect`. O [RapidWikiDbContext](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/RapidWikiDbContext.cs) estende `IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>`.
 
+## Mapas mentais
+
+`AddOperacoesColaborativas` acrescenta recibos duráveis com chave composta de mapa, revisão e operação. A alteração do rascunho e a gravação do recibo usam a mesma transação. Cursores, reservas e prévias são efêmeros.
+
+
+A migration `AddMapasMentais` acrescenta mapa, revisão e dois conjuntos de vínculos com departamentos. Veja [modelo e controle de versão](mind-maps.md#domínio-e-persistência).
+
 ## Modelo de aplicação
 
 | Entidade | Dados e restrições |
@@ -47,6 +54,8 @@ As associações de usuários, procedimentos publicados ou em rascunho inicial, 
 ## Migrations e seed
 
 Os arquivos e o snapshot ficam em [Infrastructure/Persistence/Migrations](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/Migrations/). A API usa `Database.MigrateAsync()` antes de atender e em seguida chama `DatabaseSeeder`, que prepara roles e o administrador inicial conforme a configuração.
+
+Para mapas mentais, aplique `20261210134108_AddMapasMentais` e depois `20261210150734_AddOperacoesColaborativas`. A primeira cria a persistência de mapas, rascunhos e vínculos departamentais. A segunda cria o registro de operações confirmadas e sustenta a idempotência. O conteúdo v1 e v2 é armazenado em JSON.
 
 A migration `AddDepartamentosFavoritos` cria a tabela de preferências. Os dados de acesso continuam definidos pelos vínculos e perfis existentes.
 

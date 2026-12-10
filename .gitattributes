@@ -1,0 +1,2 @@
+# Keep bundler output byte-for-byte, including whitespace in generated JavaScript.
+RapidWiki.Frontend/dist/**/*.js whitespace=-blank-at-eol
