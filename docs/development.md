@@ -29,6 +29,12 @@ dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --la
 
 O perfil `http` define `Development`. O Kestrel configura explicitamente a porta HTTP `8018` em `Program.cs`, prevalecendo sobre a URL do perfil. Use o log de escuta para confirmar a porta. A base local esperada é `http://localhost:8018/app/v1`.
 
+## Avaliar a exportação de PDF
+
+No perfil `http` em `Development`, a exportação usa `Evaluation` por padrão. A licença de avaliação do QuestPDF permite avaliação interna temporária conforme o [guia do fornecedor](https://www.questpdf.com/license/guide.html). No macOS ARM64 o build usa as bibliotecas nativas do pacote NuGet. Execute a API e a SPA, entre com uma conta autorizada, abra a página de leitura e selecione **Exportar PDF**.
+
+Para links relativos no PDF, a API usa a origem da requisição. Se o frontend local e a API rodarem em origens distintas e os links apontarem para páginas da SPA, defina `ProcedurePdf__PublicBaseUrl` com sua URL base pública completa.
+
 ## Configurar o frontend
 
 Adicione a configuração abaixo a `RapidWiki.Frontend/.env.local` e reinicie o Vite após mudar o valor.
@@ -56,7 +62,7 @@ Abra `http://localhost:5173`. A política CORS do backend permite essa origem lo
 | `npm run build` | `RapidWiki.Frontend/` | Verifica TypeScript e gera `dist/` |
 | `node --test tests/procedure-content.test.mjs` | `RapidWiki.Frontend/` | Executa regressões existentes de conteúdo do editor |
 
-Como `dist/` é versionado, verifique o diff antes de incluir artefatos em uma entrega. Consulte [Publicação](deployment.md) para gerar a versão de produção.
+`dist/` e `publish/` são versionados. Consulte [Publicação](deployment.md) para gerar a versão de produção com as bibliotecas nativas do QuestPDF e configurar a licença autorizada.
 
 ## Diagnóstico
 

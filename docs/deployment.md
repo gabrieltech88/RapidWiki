@@ -4,13 +4,26 @@ A operação conhecida usa Linux e o serviço systemd `rapidwiki.service`. Este 
 
 ## Backend
 
-Para uma mudança de código que afete produção, gere o publish Release, self-contained, para `linux-x64`. O runtime .NET acompanha o artefato. Execute da raiz do monorepo.
+Gere o publish em Release, self-contained, para `linux-x64`, a partir da raiz do monorepo. Use um diretório de saída novo e vazio. Após conferir a saída, substitua a pasta `RapidWiki.Backend/RapidWiki.Api/publish/` pelo conteúdo gerado.
 
-```powershell
-dotnet publish ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -o ./RapidWiki.Backend/RapidWiki.Api/publish
+```sh
+publish_tmp="$(mktemp -d)"
+dotnet publish ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj -c Release -r linux-x64 --self-contained true -o "$publish_tmp"
 ```
 
-`RapidWiki.Backend/RapidWiki.Api/publish/` é versionado. Confira se o conteúdo veio exclusivamente da versão da entrega e se nenhum arquivo de configuração local ou segredo foi incorporado. Mudanças exclusivamente documentais dispensam novo publish.
+O publish versionado inclui o runtime .NET, `QuestPDF.dll`, `libQuestPdfSkia.so`, `libqpdf.so` e as fontes Lato. Antes de atualizar a pasta versionada, confira a arquitetura x86-64 das bibliotecas nativas, a ausência de configurações locais e o limite de 100 MiB por arquivo.
+
+### QuestPDF em Linux x64
+
+O QuestPDF 2026.6.0 publica binários nativos para Linux x64 e macOS ARM64. A versão declara compatibilidade com glibc 2.28 ou posterior. Os binários Linux do pacote usam glibc, `libstdc++6`, `libgcc-s1` e, para o qpdf, `zlib1g`. Lato acompanha a publicação. A fonte `fonts-dejavu-core` no Debian disponibiliza DejaVu Sans Mono para trechos de código, que também podem usar Lato. A conta `www-data` precisa ter acesso de leitura aos artefatos e fontes e acesso aos diretórios de armazenamento configurados.
+
+O Debian 11 x86-64 tem glibc 2.31, acima do mínimo declarado pelo QuestPDF. O Debian 11 está fora da matriz de suporte do .NET 10. O publish self-contained inclui o runtime, que ainda depende de bibliotecas do sistema, inclusive ICU e uma versão do OpenSSL compatível com o runtime publicado. Em uma validação autorizada no ambiente de destino, verifique as bibliotecas com `ldd`, a inicialização do serviço e a exportação efetiva antes de usar a versão em produção.
+
+### Licença em produção
+
+O modo `Evaluation` é limitado a `Development`. Antes da publicação, o responsável pela Rapid Fibra deve confirmar a elegibilidade ou adquirir a licença aplicável conforme o [guia de licenciamento do QuestPDF](https://www.questpdf.com/license/guide.html). Configure `ProcedurePdf__License` no ambiente de `rapidwiki.service` com `Community`, `Professional` ou `Enterprise`, conforme a licença autorizada. Configuração ausente ou inválida fora de desenvolvimento resulta em HTTP 503 na exportação.
+
+Se a origem recebida pela API não representar a URL pública da SPA atrás do proxy, configure `ProcedurePdf__PublicBaseUrl` como a URL base pública para resolver os links relativos. Essa configuração afeta somente links clicáveis. As imagens do PDF vêm exclusivamente do armazenamento da aplicação.
 
 ## Frontend
 
@@ -23,7 +36,7 @@ $env:VITE_API_URL = '/app/v1'
 npm run build
 ```
 
-`RapidWiki.Frontend/dist/` é versionado. Revise os artefatos gerados junto com o código da entrega. Mudanças exclusivamente documentais dispensam novo build.
+`RapidWiki.Frontend/dist/` é versionado junto com `publish/` enquanto o CI/CD não estiver implementado. Revise o build gerado para a versão da entrega. Mudanças exclusivamente documentais dispensam novo build.
 
 ## Configuração de execução
 
@@ -39,7 +52,7 @@ Consulte [Desenvolvimento](development.md#configurar-a-api) para o significado d
 
 ## Atualização e rollback
 
-O repositório documenta a geração e o versionamento dos artefatos. A instalação no servidor, os passos associados ao `rapidwiki.service` e o rollback dependem de confirmação com o responsável pela operação. Antes de uma atualização autorizada, confirme a versão, os artefatos dos dois projetos e o impacto de migrations no MySQL. Um retorno dos binários à versão anterior não reverte automaticamente as migrations aplicadas no início da execução.
+O repositório documenta a geração dos artefatos. A instalação no servidor, os passos associados ao `rapidwiki.service` e o rollback dependem de confirmação com o responsável pela operação. Antes de uma atualização autorizada, confirme a versão, os artefatos dos dois projetos e o impacto de migrations no MySQL. Um retorno dos binários à versão anterior não reverte automaticamente as migrations aplicadas no início da execução.
 
 Pendências de confirmação operacional
 

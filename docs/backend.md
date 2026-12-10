@@ -2,7 +2,7 @@
 
 ## Solução e dependências
 
-A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.0. A Application usa MediatR 14.2.0 e AutoMapper 16.2.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 para MySQL. A direção das referências está em [Arquitetura](architecture.md).
+A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa QuestPDF 2026.6.0, Markdig 1.6.0 e AngleSharp 1.11.1. A direção das referências está em [Arquitetura](architecture.md).
 
 ## Composição e responsabilidades
 
@@ -33,6 +33,18 @@ A inclusão usa a unidade de trabalho e trata a violação da chave composta com
 | Excluir procedimento | Remove o procedimento e a revisão associada, quando presente. |
 
 A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. As restrições de perfil e departamento estão em [Autenticação](authentication.md#perfis-e-escopo-de-acesso).
+
+## Exportação de procedimentos para PDF
+
+`ExportarProcedimentoPdfHandler` reaproveita `GetProcedimentoByIdRequest` para aplicar o escopo de departamento, a autorização de rascunhos iniciais e a seleção do conteúdo da página de leitura. A revisão de um procedimento publicado continua exclusiva do fluxo de edição.
+
+A Application depende de `IProcedurePdfService`. A Infrastructure normaliza JSON Tiptap e Markdown legado em marcação restrita, usando Markdig para o Markdown sem HTML bruto e AngleSharp como parser sem carregamento de recursos. O layout mapeia os elementos permitidos para texto, parágrafos, listas, tabelas e imagens nativos do QuestPDF. O PDF A4 é montado em memória com texto selecionável, cabeçalho, logo oficial e rodapé paginado.
+
+As referências de imagens são resolvidas exclusivamente pelo armazenamento interno, inclusive para URLs antigas com caminhos válidos. JPEG, PNG, WebP e GIF são aceitos com o limite de 5 MiB por imagem e 25 MiB de bytes únicos por documento. Uma imagem indisponível, externa ou fora dos limites recebe uma indicação textual. Links `http`, `https` e `mailto` permanecem clicáveis.
+
+O modelo usa Lato e preserva as cores e dimensões principais do layout de impressão. As quebras de linha e página podem variar pela métrica tipográfica, pela largura disponível e pela paginação de tabelas. As colunas das tabelas têm larguras relativas iguais e o cabeçalho se repete quando forma um grupo independente. O layout conserva as proporções das imagens e pode redimensioná-las. As tarefas usam caixas gráficas com os estados marcado e desmarcado.
+
+Cada processo aceita até duas exportações simultâneas. Há um prazo de 30 segundos para as etapas cooperativas de preparação, com conferência do prazo após a geração nativa síncrona. Capacidade ocupada, falha de renderização, prazo excedido ou licença indisponível resultam em HTTP 503. Veja o [guia de publicação](deployment.md#licença-em-produção) para a configuração da licença.
 
 ## Imagens e arquivos
 

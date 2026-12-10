@@ -31,4 +31,4 @@ dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --la
 
 Antes de iniciar, siga o [guia de ambiente local](../docs/development.md). A inicialização aplica migrations e seed no banco configurado.
 
-Para mudanças no código-fonte do backend que afetem a produção, gere o publish Release self-contained para Linux x64 conforme o [guia de publicação](../docs/deployment.md). Preserve a política de versionar os artefatos e confira se correspondem ao código da entrega. Mudanças documentais dispensam novo publish.
+Para mudanças no código-fonte do backend que afetem a produção, gere o publish Release self-contained para Linux x64 conforme o [guia de publicação](../docs/deployment.md). Use uma saída limpa, confira as bibliotecas nativas do QuestPDF e versione o publish. O ambiente local em macOS ARM64 usa as bibliotecas do pacote e a licença de avaliação em `Development`. A publicação exige a licença autorizada descrita no guia. Mudanças documentais dispensam novo publish.

@@ -1,12 +1,11 @@
+import { useRender } from "@base-ui/react/use-render"
 import {
-  cloneElement,
   createContext,
   forwardRef,
   isValidElement,
   useContext,
   useMemo,
   useState,
-  version,
 } from "react"
 import {
   useFloating,
@@ -165,40 +164,17 @@ export function Tooltip({ children, ...props }: TooltipProviderProps) {
 export const TooltipTrigger = forwardRef<HTMLElement, TooltipTriggerProps>(
   function TooltipTrigger({ children, asChild = false, ...props }, propRef) {
     const context = useTooltipContext()
-    const childrenRef = isValidElement(children)
-      ? parseInt(version, 10) >= 19
-        ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (children as { props: { ref?: React.Ref<any> } }).props.ref
-        : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (children as any).ref
-      : undefined
-    const ref = useMergeRefs([context.refs.setReference, propRef, childrenRef])
-
-    if (asChild && isValidElement(children)) {
-      const dataAttributes = {
+    const child = asChild && isValidElement(children) ? children : undefined
+    return useRender({
+      defaultTagName: "button",
+      render: child,
+      ref: [context.refs.setReference, propRef],
+      props: {
+        ...context.getReferenceProps(props),
         "data-tooltip-state": context.open ? "open" : "closed",
-      }
-
-      return cloneElement(
-        children,
-        context.getReferenceProps({
-          ref,
-          ...props,
-          ...(typeof children.props === "object" ? children.props : {}),
-          ...dataAttributes,
-        })
-      )
-    }
-
-    return (
-      <button
-        ref={ref}
-        data-tooltip-state={context.open ? "open" : "closed"}
-        {...context.getReferenceProps(props)}
-      >
-        {children}
-      </button>
-    )
+        ...(child ? {} : { children }),
+      },
+    })
   }
 )
 

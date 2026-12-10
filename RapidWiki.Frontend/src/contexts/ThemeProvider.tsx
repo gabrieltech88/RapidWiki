@@ -1,19 +1,5 @@
-import {
-    createContext,
-    useContext,
-    useEffect,
-    useState,
-    type ReactNode,
-} from "react";
-
-type Theme = "light" | "dark";
-
-interface ThemeContextType {
-    theme: Theme;
-    toggleTheme: () => void;
-}
-
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+import { useEffect, useState, type ReactNode } from "react";
+import { ThemeContext, type Theme } from "./ThemeContext";
 
 interface ThemeProviderProps {
     children: ReactNode;
@@ -21,9 +7,9 @@ interface ThemeProviderProps {
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
     const [theme, setTheme] = useState<Theme>(() => {
-        const savedTheme = localStorage.getItem("theme") as Theme | null;
+        const savedTheme = localStorage.getItem("theme");
 
-        if (savedTheme) {
+        if (savedTheme === "light" || savedTheme === "dark") {
             return savedTheme;
         }
 
@@ -54,14 +40,4 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
             {children}
         </ThemeContext.Provider>
     );
-}
-
-export function useTheme() {
-    const context = useContext(ThemeContext);
-
-    if (!context) {
-        throw new Error("useTheme must be used inside ThemeProvider");
-    }
-
-    return context;
 }

@@ -57,7 +57,8 @@ public class GetProcedimentoByIdHandler
                 .GetByIdByUserAsync(
                     request.Id,
                     usuarioId,
-                    isAdmin
+                    isAdmin,
+                    cancellationToken
                 );
 
 

@@ -126,7 +126,8 @@ public class ProcedimentoRepository : IProcedimentoRepository
         throw new NotImplementedException();
     }
 
-    public async Task<Procedimento> GetByIdByUserAsync(Guid procedimentoId, Guid usuarioId, bool hasGlobalAccess)
+    public async Task<Procedimento?> GetByIdByUserAsync(
+        Guid procedimentoId, Guid usuarioId, bool hasGlobalAccess, CancellationToken cancellationToken = default)
     {
         var query = _context.Procedimentos
             .AsNoTracking()
@@ -139,10 +140,10 @@ public class ProcedimentoRepository : IProcedimentoRepository
             query = query.Where(p => p.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == usuarioId)));
         }
 
-        return await query.FirstOrDefaultAsync();
+        return await query.FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<Procedimento> GetByIdAsync(Guid id)
+    public async Task<Procedimento?> GetByIdAsync(Guid id)
     {
         throw new NotImplementedException();
     }

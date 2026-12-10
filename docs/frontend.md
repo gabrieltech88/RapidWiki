@@ -15,7 +15,7 @@ A SPA usa React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3. O [p
 | `src/lib/` | Utilitários do editor, processamento de conteúdo e upload de imagens |
 | `src/styles/`, `public/`, `tests/` | Estilos e variáveis globais, recursos públicos e regressões de conteúdo |
 
-Sessão e tema usam React Context. Estado de tela e formulário usa hooks locais. O tema é salvo em `localStorage` e aplicado pela implementação em `ThemeContext.tsx`. A sessão usa cookie e é reconstituída chamando `GET /auth/me` pela base da API. Veja [Autenticação](authentication.md).
+Sessão e tema usam React Context. Estado de tela e formulário usa hooks locais. O tema é salvo em `localStorage` e aplicado pelo `ThemeProvider.tsx`. A sessão usa cookie e é reconstituída chamando `GET /auth/me` pela base da API. Veja [Autenticação](authentication.md).
 
 ## Rotas
 
@@ -53,6 +53,12 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 - A página `Procedure` lê JSON usando um editor Tiptap de leitura e renderiza o fallback Markdown com React Markdown e `remark-gfm`.
 - O upload valida o arquivo, envia ao endpoint de imagem, recompõe a URL com a base da API e verifica o carregamento da imagem antes de inseri-la. Nós `imageUpload` representam uploads temporários. O formulário bloqueia o salvamento com upload pendente e a leitura remove placeholders legados.
 - `ProcedureForm` usa `useBlocker` e `beforeunload` para proteger edições não salvas. Visualização e formulário usam endpoints diferentes para que uma revisão de publicado apareça na edição mantendo a versão publicada na tela de leitura dos usuários autorizados.
+
+## Exportação para PDF
+
+Na página de leitura, **Exportar PDF** ocupa a mesma área das demais ações e também aparece para o perfil de leitura. O botão apresenta o estado de carregamento e fica indisponível enquanto existe um download em andamento. A troca de página cancela a requisição pendente.
+
+O serviço usa o cliente Axios autenticado, recebe um Blob e inicia o download com o nome do cabeçalho `Content-Disposition`, incluindo nomes UTF-8. Falhas na exportação ou no download acionam o toast de erro do layout protegido.
 
 ## Estilos e build
 

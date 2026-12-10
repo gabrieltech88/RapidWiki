@@ -44,7 +44,7 @@ public class DepartamentoRepository : IDepartamentoRepository
         return await _context.Departamentos.AsNoTracking().ToListAsync();
     }
 
-    public async Task<Departamento> GetByIdAsync(Guid id)
+    public async Task<Departamento?> GetByIdAsync(Guid id)
     {
         return await _context.Departamentos.FindAsync(id);
     }
