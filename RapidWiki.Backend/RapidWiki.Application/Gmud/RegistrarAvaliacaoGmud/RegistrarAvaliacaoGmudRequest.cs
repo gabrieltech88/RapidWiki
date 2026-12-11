@@ -3,4 +3,4 @@ using RapidWiki.Domain.Enums;
 
 namespace RapidWiki.Application.RegistrarAvaliacaoGmud;
 
-public record RegistrarAvaliacaoGmudRequest(Guid Id, Guid SetorId, StatusAvaliacao Status, string? Comentario) : IRequest<Guid>;
+public record RegistrarAvaliacaoGmudRequest(Guid Id, StatusAvaliacao Status, string? Comentario) : IRequest<Guid>;

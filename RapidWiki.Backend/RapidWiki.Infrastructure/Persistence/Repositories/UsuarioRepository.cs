@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Common.Dto;
+using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 
@@ -81,11 +83,23 @@ public class UsuarioRepository : IUsuarioRepository
         throw new NotImplementedException();
     }
 
-    public async Task<IReadOnlyList<UsuarioResumoDto>> GetAtivosAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<UsuarioGmudDto>> GetAtivosGmudAsync(CancellationToken cancellationToken = default)
     {
+        var gestores = IdsGestores();
+
         return await UsuariosAtivos()
             .OrderBy(usuario => usuario.Nome)
-            .Select(usuario => new UsuarioResumoDto(usuario.Id, usuario.Nome))
+            .Select(usuario => new UsuarioGmudDto(usuario.Id, usuario.Nome, gestores.Contains(usuario.Id)))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetIdsGestoresAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        var gestores = IdsGestores();
+
+        return await UsuariosAtivos()
+            .Where(usuario => ids.Contains(usuario.Id) && gestores.Contains(usuario.Id))
+            .Select(usuario => usuario.Id)
             .ToListAsync(cancellationToken);
     }
 
@@ -96,6 +110,13 @@ public class UsuarioRepository : IUsuarioRepository
             .Select(usuario => usuario.Id)
             .ToListAsync(cancellationToken);
     }
+
+    // Contas com perfil Editor ou Admin.
+    private IQueryable<Guid> IdsGestores() =>
+        from vinculo in _context.UserRoles
+        join perfil in _context.Roles on vinculo.RoleId equals perfil.Id
+        where perfil.Name == Roles.Admin || perfil.Name == Roles.Editor
+        select vinculo.UserId;
 
     // O login ativo é representado por EmailConfirmed na conta Identity, como em AuthenticationService.
     private IQueryable<Usuario> UsuariosAtivos() =>

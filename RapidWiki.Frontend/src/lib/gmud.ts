@@ -11,7 +11,6 @@ import type {
     StatusPassoGmud,
     StatusValidacao,
     TipoGmud,
-    TipoImpacto,
     TipoOcorrencia,
 } from "@/types/Gmud";
 
@@ -41,12 +40,6 @@ export const RISCO: Record<NivelRisco, string> = {
     Baixo: "Baixo",
     Medio: "Médio",
     Alto: "Alto",
-};
-
-export const TIPO_IMPACTO: Record<TipoImpacto, string> = {
-    Indisponivel: "Indisponível",
-    Degradado: "Degradado",
-    SemImpacto: "Sem impacto",
 };
 
 export const STATUS_PASSO: Record<StatusPassoGmud, string> = {
@@ -98,6 +91,7 @@ export const PAPEL: Record<PapelGmud, string> = {
     Solicitante: "Solicitante",
     Gerente: "Gerente",
     ResponsavelTecnico: "Responsável técnico",
+    Executor: "Executor",
     Validador: "Validador",
 };
 
@@ -105,7 +99,7 @@ export const ACAO: Record<AcaoGmud, string> = {
     Criada: "Criou a GMUD",
     Editada: "Editou",
     Enviada: "Enviou para validação",
-    ValidacaoRegistrada: "Registrou a posição do setor",
+    ValidacaoRegistrada: "Registrou a validação",
     Aprovada: "Aprovou",
     Devolvida: "Devolveu para ajuste",
     Cancelada: "Cancelou",
@@ -115,6 +109,16 @@ export const ACAO: Record<AcaoGmud, string> = {
     AvaliacaoRegistrada: "Comentou a execução",
     Concluida: "Concluiu",
 };
+
+/** Duração em horas e minutos, como 1h30 ou 0h30. */
+export function formatarDuracao(minutos: number | null): string {
+    if (minutos === null) {
+        return "?";
+    }
+
+    const resto = minutos % 60;
+    return `${Math.floor(minutos / 60)}h${resto ? String(resto).padStart(2, "0") : ""}`;
+}
 
 export function opcoes<T extends string>(rotulos: Record<T, string>): { value: T; label: string }[] {
     return (Object.keys(rotulos) as T[]).map((value) => ({ value, label: rotulos[value] }));

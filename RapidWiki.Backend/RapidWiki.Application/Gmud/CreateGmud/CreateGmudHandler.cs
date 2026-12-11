@@ -9,15 +9,13 @@ public class CreateGmudHandler : IRequestHandler<CreateGmudRequest, Guid>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
-    private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IUsuarioRepository _usuarioRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    public CreateGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IDepartamentoRepository departamentoRepository, IUsuarioRepository usuarioRepository, IUnitOfWork unitOfWork)
+    public CreateGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUsuarioRepository usuarioRepository, IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
-        _departamentoRepository = departamentoRepository;
         _usuarioRepository = usuarioRepository;
         _unitOfWork = unitOfWork;
     }
@@ -26,7 +24,7 @@ public class CreateGmudHandler : IRequestHandler<CreateGmudRequest, Guid>
     {
         var dados = request.ParaDados();
 
-        await GmudSuporte.ValidarReferenciasAsync(dados, _departamentoRepository, _usuarioRepository, cancellationToken);
+        await GmudSuporte.ValidarReferenciasAsync(dados, _usuarioRepository, cancellationToken);
 
         var origem = request.GmudOrigemId is { } origemId
             ? await GmudSuporte.CarregarAsync(_gmudRepository, origemId, cancellationToken)

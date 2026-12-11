@@ -4,15 +4,13 @@ import { Link, useSearchParams } from "react-router";
 
 import { useAuth } from "@/hooks/useAuth";
 import { diaParaIso, formatarDataHora, opcoes, STATUS_GMUD, TIPO_GMUD } from "@/lib/gmud";
-import { getDepartments, getDepartmentsForProcedure } from "@/services/departmentService";
-import { getGmuds } from "@/services/gmudService";
-import type { Department } from "@/types/Department";
+import { getAmbientesGmud, getGmuds } from "@/services/gmudService";
 import type { GmudPagina, StatusGmud, TipoGmud } from "@/types/Gmud";
 
 import styles from "./Gmud.module.css";
 import { Carregando, GmudBadges } from "./GmudParts";
 
-const FILTROS = ["search", "status", "tipo", "setor", "de", "ate"] as const;
+const FILTROS = ["search", "status", "tipo", "ambiente", "de", "ate"] as const;
 
 type Estado =
     | { tipo: "carregando" }
@@ -24,7 +22,7 @@ export function GmudList() {
     const canWrite = hasRole("Admin") || hasRole("Editor");
     const [params, setParams] = useSearchParams();
     const [busca, setBusca] = useState(params.get("search") ?? "");
-    const [departamentos, setDepartamentos] = useState<Department[]>([]);
+    const [ambientes, setAmbientes] = useState<string[]>([]);
     const [resultado, setResultado] = useState<{ chave: string; estado: Estado }>();
     const [recarregar, setRecarregar] = useState(0);
 
@@ -32,11 +30,11 @@ export function GmudList() {
     const search = params.get("search") ?? "";
     const status = (params.get("status") ?? "") as StatusGmud | "";
     const tipo = (params.get("tipo") ?? "") as TipoGmud | "";
-    const setor = params.get("setor") ?? "";
+    const ambiente = params.get("ambiente") ?? "";
     const de = params.get("de") ?? "";
     const ate = params.get("ate") ?? "";
     const temFiltro = FILTROS.some((chave) => params.get(chave));
-    const chave = JSON.stringify([page, search, status, tipo, setor, de, ate, recarregar]);
+    const chave = JSON.stringify([page, search, status, tipo, ambiente, de, ate, recarregar]);
     const estado: Estado = resultado?.chave === chave ? resultado.estado : { tipo: "carregando" };
 
     function alterar(valores: Partial<Record<(typeof FILTROS)[number] | "page", string>>) {
@@ -70,25 +68,38 @@ export function GmudList() {
             return;
         }
 
-        const timer = window.setTimeout(() => alterar({ search: busca.trim() }), 350);
+        const timer = window.setTimeout(() => {
+            setParams((atual) => {
+                const proximo = new URLSearchParams(atual);
+                const termo = busca.trim();
+
+                if (termo) {
+                    proximo.set("search", termo);
+                } else {
+                    proximo.delete("search");
+                }
+
+                proximo.delete("page");
+                return proximo;
+            }, { replace: true });
+        }, 350);
+
         return () => window.clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- alterar só lê o estado mais recente da URL
-    }, [busca, search]);
+    }, [busca, search, setParams]);
 
     useEffect(() => {
         const controller = new AbortController();
-        const carregar = canWrite ? getDepartmentsForProcedure : getDepartments;
 
-        carregar(controller.signal)
-            .then(setDepartamentos)
+        getAmbientesGmud(controller.signal)
+            .then(setAmbientes)
             .catch(() => {
                 if (!controller.signal.aborted) {
-                    setDepartamentos([]);
+                    setAmbientes([]);
                 }
             });
 
         return () => controller.abort();
-    }, [canWrite]);
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -98,7 +109,7 @@ export function GmudList() {
             search,
             status: status || undefined,
             tipo: tipo || undefined,
-            departamentoId: setor || undefined,
+            ambiente: ambiente || undefined,
             de: diaParaIso(de, false),
             ate: diaParaIso(ate, true),
         }, controller.signal)
@@ -110,7 +121,7 @@ export function GmudList() {
             });
 
         return () => controller.abort();
-    }, [chave, page, search, status, tipo, setor, de, ate]);
+    }, [chave, page, search, status, tipo, ambiente, de, ate]);
 
     return (
         <div className={styles.page}>
@@ -121,7 +132,7 @@ export function GmudList() {
                         <h1>GMUDs</h1>
                     </div>
                     <p className={styles.subtitle}>
-                        Mudanças planejadas e executadas, com impacto nos setores, validação e resultado.
+                        Mudanças planejadas e executadas, com ambientes afetados, validação e resultado.
                     </p>
                 </div>
 
@@ -158,10 +169,10 @@ export function GmudList() {
                     ))}
                 </select>
 
-                <select value={setor} onChange={(event) => alterar({ setor: event.target.value })} aria-label="Setor impactado">
-                    <option value="">Todos os setores</option>
-                    {departamentos.map((departamento) => (
-                        <option key={departamento.id} value={departamento.id}>{departamento.name}</option>
+                <select value={ambiente} onChange={(event) => alterar({ ambiente: event.target.value })} aria-label="Ambiente afetado">
+                    <option value="">Todos os ambientes</option>
+                    {ambientes.map((item) => (
+                        <option key={item} value={item}>{item}</option>
                     ))}
                 </select>
             </div>
@@ -244,8 +255,8 @@ export function GmudList() {
                                             {gmud.solicitante.nome}
                                             {gmud.responsavelTecnico && ` · técnico: ${gmud.responsavelTecnico.nome}`}
                                         </span>
-                                        {gmud.setores.length > 0 && (
-                                            <span>Setores: {gmud.setores.map((s) => s.nome).join(", ")}</span>
+                                        {gmud.ambientesAfetados.length > 0 && (
+                                            <span>Ambientes: {gmud.ambientesAfetados.join(", ")}</span>
                                         )}
                                     </div>
                                 </Link>

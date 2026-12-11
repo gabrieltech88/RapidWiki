@@ -1,8 +1,8 @@
 namespace RapidWiki.Domain.Enums;
 
 /// <summary>
-/// Rascunho → Em validação (setores dão De acordo) → Aprovada → Em execução → Validação da execução
-/// (setores comentam a execução) → Concluída. A emergencial vai do rascunho direto para a execução.
+/// Rascunho → Em validação (validadores dão De acordo) → Aprovada → Em execução → Validação da execução
+/// (validadores comentam a execução) → Concluída. A emergencial vai do rascunho direto para a execução.
 /// </summary>
 public enum StatusGmud
 {
@@ -36,19 +36,6 @@ public enum NivelRisco
     Alto
 }
 
-public enum TipoImpacto
-{
-    Indisponivel,
-    Degradado,
-    SemImpacto
-}
-
-public enum TipoPassoGmud
-{
-    Execucao,
-    Rollback
-}
-
 public enum StatusPassoGmud
 {
     Pendente,
@@ -58,7 +45,7 @@ public enum StatusPassoGmud
 }
 
 /// <summary>
-/// Posição do setor sobre o plano, registrada antes da execução.
+/// Posição do validador sobre o plano, registrada antes da execução.
 /// </summary>
 public enum StatusValidacao
 {
@@ -68,7 +55,7 @@ public enum StatusValidacao
 }
 
 /// <summary>
-/// Comentário do setor sobre a execução, registrado depois que ela é encerrada.
+/// Comentário do validador sobre a execução, registrado depois que ela é encerrada.
 /// </summary>
 public enum StatusAvaliacao
 {
@@ -115,6 +102,7 @@ public enum PapelGmud
     Solicitante,
     Gerente,
     ResponsavelTecnico,
+    Executor,
     Validador
 }
 

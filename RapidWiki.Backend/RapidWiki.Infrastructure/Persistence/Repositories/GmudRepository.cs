@@ -30,9 +30,8 @@ public class GmudRepository : IGmudRepository
             .Include(g => g.Solicitante)
             .Include(g => g.ResponsavelTecnico)
             .Include(g => g.Aprovador)
-            .Include(g => g.Setores).ThenInclude(s => s.Departamento)
-            .Include(g => g.Setores).ThenInclude(s => s.Validador)
-            .Include(g => g.Setores).ThenInclude(s => s.Avaliador)
+            .Include(g => g.Executores).ThenInclude(e => e.Usuario)
+            .Include(g => g.Validadores).ThenInclude(v => v.Usuario)
             .Include(g => g.Passos).ThenInclude(p => p.ExecutadoPor)
             .Include(g => g.Comunicacoes).ThenInclude(c => c.EnviadaPor)
             .Include(g => g.Historico).ThenInclude(h => h.Usuario)
@@ -48,7 +47,13 @@ public class GmudRepository : IGmudRepository
     {
         var page = filtro.Page < 1 ? 1 : filtro.Page;
 
-        var query = _context.Gmuds.AsNoTracking().AsQueryable();
+        // A lista de ambientes é gravada como JSON e o Pomelo não traduz Contains nela sem habilitar
+        // o suporte a coleções primitivas no contexto inteiro; JSON_CONTAINS filtra só aqui.
+        var query = string.IsNullOrWhiteSpace(filtro.Ambiente)
+            ? _context.Gmuds.AsNoTracking()
+            : _context.Gmuds
+                .FromSqlInterpolated($"SELECT * FROM Gmuds WHERE JSON_CONTAINS(AmbientesAfetados, JSON_QUOTE({filtro.Ambiente.Trim()}))")
+                .AsNoTracking();
 
         if (filtro.Status.HasValue)
         {
@@ -58,12 +63,6 @@ public class GmudRepository : IGmudRepository
         if (filtro.Tipo.HasValue)
         {
             query = query.Where(g => g.Tipo == filtro.Tipo.Value);
-        }
-
-        if (filtro.DepartamentoId.HasValue)
-        {
-            var departamentoId = filtro.DepartamentoId.Value;
-            query = query.Where(g => g.Setores.Any(s => s.DepartamentoId == departamentoId));
         }
 
         // Período: janelas previstas que se sobrepõem ao intervalo informado.
@@ -111,10 +110,7 @@ public class GmudRepository : IGmudRepository
                 ResponsavelTecnico = g.ResponsavelTecnico == null
                     ? null
                     : new UsuarioResumoDto(g.ResponsavelTecnico.Id, g.ResponsavelTecnico.Nome),
-                Setores = g.Setores
-                    .OrderBy(s => s.Departamento.Nome)
-                    .Select(s => new DepartamentoDto { Id = s.Departamento.Id, Nome = s.Departamento.Nome })
-                    .ToList(),
+                AmbientesAfetados = g.AmbientesAfetados,
                 QuantidadeOcorrencias = g.Ocorrencias.Count,
                 AtualizadoEm = g.AtualizadoEm
             })
@@ -143,8 +139,7 @@ public class GmudRepository : IGmudRepository
 
     public async Task<bool> ExisteComDepartamentoAsync(Guid departamentoId, CancellationToken cancellationToken = default)
     {
-        return await _context.Set<GmudSetorImpactado>().AnyAsync(s => s.DepartamentoId == departamentoId, cancellationToken)
-            || await _context.Set<GmudOcorrencia>().AnyAsync(o => o.DepartamentoId == departamentoId, cancellationToken);
+        return await _context.Set<GmudOcorrencia>().AnyAsync(o => o.DepartamentoId == departamentoId, cancellationToken);
     }
 
     public void Delete(Gmud gmud)

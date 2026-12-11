@@ -20,7 +20,7 @@ public record GmudListItemDto
     required public bool AprovacaoPendente { get; init; }
     required public UsuarioResumoDto Solicitante { get; init; }
     public UsuarioResumoDto? ResponsavelTecnico { get; init; }
-    required public IReadOnlyList<DepartamentoDto> Setores { get; init; }
+    required public IReadOnlyList<string> AmbientesAfetados { get; init; }
     required public int QuantidadeOcorrencias { get; init; }
     required public DateTime AtualizadoEm { get; init; }
 }
@@ -37,7 +37,6 @@ public record GmudDetalheDto
 
     required public string OQueSeraFeito { get; init; }
     required public string Justificativa { get; init; }
-    required public string RiscoNaoImplementacao { get; init; }
     required public IReadOnlyList<string> ProtocolosIxc { get; init; }
     required public IReadOnlyList<string> AmbientesAfetados { get; init; }
 
@@ -45,23 +44,24 @@ public record GmudDetalheDto
     public int? DuracaoIndisponibilidadeMinutos { get; init; }
     required public bool ImpactaClientes { get; init; }
     public int? QuantidadeClientes { get; init; }
+    required public string ObservacaoClientes { get; init; }
 
     required public NivelRisco Risco { get; init; }
-    required public string Mitigacao { get; init; }
+    required public string RiscoExecucao { get; init; }
+    required public string RiscoNaoImplementacao { get; init; }
 
     public DateTime? InicioPrevisto { get; init; }
     public DateTime? FimPrevisto { get; init; }
     public DateTime? Deadline { get; init; }
-    public DateTime? PontoNaoRetorno { get; init; }
+    public DateTime? DataAlternativa { get; init; }
 
     required public bool PrecisaBackup { get; init; }
     required public string BackupResponsavel { get; init; }
     public DateTime? BackupEm { get; init; }
 
-    required public string CriterioRollback { get; init; }
-    public int? TempoRollbackMinutos { get; init; }
-
     public UsuarioResumoDto? ResponsavelTecnico { get; init; }
+    required public IReadOnlyList<UsuarioResumoDto> Executores { get; init; }
+    required public string RecursosNecessarios { get; init; }
 
     public UsuarioResumoDto? Aprovador { get; init; }
     public DateTime? AprovadoEm { get; init; }
@@ -81,9 +81,8 @@ public record GmudDetalheDto
     required public DateTime CriadoEm { get; init; }
     required public DateTime AtualizadoEm { get; init; }
 
-    required public IReadOnlyList<GmudSetorDto> Setores { get; init; }
+    required public IReadOnlyList<GmudValidadorDto> Validadores { get; init; }
     required public IReadOnlyList<GmudPassoDto> PassosExecucao { get; init; }
-    required public IReadOnlyList<GmudPassoDto> PassosRollback { get; init; }
     required public IReadOnlyList<GmudComunicacaoDto> Comunicacoes { get; init; }
     required public IReadOnlyList<GmudHistoricoDto> Historico { get; init; }
     required public IReadOnlyList<GmudOcorrenciaDto> Ocorrencias { get; init; }
@@ -95,16 +94,12 @@ public record GmudDetalheDto
     required public GmudAcoes Acoes { get; init; }
 }
 
-public record GmudSetorDto(
+public record GmudValidadorDto(
     Guid Id,
-    DepartamentoDto Departamento,
-    TipoImpacto TipoImpacto,
-    string Descricao,
-    UsuarioResumoDto? Validador,
+    UsuarioResumoDto Usuario,
     StatusValidacao StatusValidacao,
     string? ObservacaoValidacao,
     DateTime? ValidadoEm,
-    UsuarioResumoDto? Avaliador,
     StatusAvaliacao StatusAvaliacao,
     string? ComentarioAvaliacao,
     DateTime? AvaliadoEm);
@@ -138,6 +133,9 @@ public record GmudHistoricoDto(
     string? Comentario,
     DateTime Data,
     UsuarioResumoDto Usuario);
+
+/// <param name="Gestor">Perfil Editor ou Admin: pode ser apontado como validador.</param>
+public record UsuarioGmudDto(Guid Id, string Nome, bool Gestor);
 
 public record GmudReferenciaDto(Guid Id, string? Codigo, string Titulo, StatusGmud Status);
 

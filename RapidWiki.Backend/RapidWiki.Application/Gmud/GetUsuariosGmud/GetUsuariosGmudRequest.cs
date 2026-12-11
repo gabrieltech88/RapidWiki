@@ -1,6 +1,6 @@
 using MediatR;
-using RapidWiki.Application.Common.Dto;
+using RapidWiki.Application.Gmuds;
 
 namespace RapidWiki.Application.GetUsuariosGmud;
 
-public record GetUsuariosGmudRequest : IRequest<IReadOnlyList<UsuarioResumoDto>>;
+public record GetUsuariosGmudRequest : IRequest<IReadOnlyList<UsuarioGmudDto>>;

@@ -20,47 +20,50 @@ internal static class GmudSuporte
         currentUser.IsInRole(Roles.Admin) || currentUser.IsInRole(Roles.Editor);
 
     /// <summary>
-    /// Monta o ator da GMUD com o perfil da sessão e, do cadastro, a marca de gerente e os departamentos.
+    /// Monta o ator da GMUD com o perfil da sessão e, do cadastro, a marca de gerente.
     /// </summary>
     public static async Task<AtorGmud> AtorAsync(ICurrentUser currentUser, IUsuarioRepository usuarioRepository)
     {
         var usuario = await usuarioRepository.GetByIdAsync(currentUser.Id)
             ?? throw new UnauthorizedAccessException("Usuário não encontrado.");
 
-        return new AtorGmud(
-            usuario.Id,
-            PerfilGestor(currentUser),
-            usuario.Gerente,
-            usuario.Departamentos.Select(d => d.Id).ToHashSet());
+        return new AtorGmud(usuario.Id, PerfilGestor(currentUser), usuario.Gerente);
     }
 
     /// <summary>
-    /// Confere se os departamentos existem e se o responsável técnico é usuário ativo.
+    /// Confere se o responsável técnico e os executores são usuários ativos e se os validadores são
+    /// usuários ativos com perfil Editor ou Admin.
     /// </summary>
     public static async Task ValidarReferenciasAsync(
         DadosGmud dados,
-        IDepartamentoRepository departamentoRepository,
         IUsuarioRepository usuarioRepository,
         CancellationToken cancellationToken)
     {
-        foreach (var departamentoId in dados.Setores.Select(s => s.DepartamentoId).Distinct())
+        var pessoas = dados.ExecutorIds
+            .Concat(dados.ResponsavelTecnicoId is { } responsavelId ? [responsavelId] : [])
+            .Distinct()
+            .ToList();
+
+        if (pessoas.Count > 0)
         {
-            if (await departamentoRepository.GetByIdAsync(departamentoId) is null)
+            var ativos = await usuarioRepository.GetIdsAtivosAsync(pessoas, cancellationToken);
+
+            if (pessoas.Any(id => !ativos.Contains(id)))
             {
-                throw new GmudOperacaoInvalidaException("Um dos setores selecionados não existe mais. Atualize a página.");
+                throw new GmudOperacaoInvalidaException("O responsável técnico e os executores precisam ser usuários ativos da wiki.");
             }
         }
 
-        if (dados.ResponsavelTecnicoId is not { } responsavelId)
-        {
-            return;
-        }
+        var validadores = dados.ValidadorIds.Distinct().ToList();
 
-        var ativos = await usuarioRepository.GetIdsAtivosAsync([responsavelId], cancellationToken);
-
-        if (!ativos.Contains(responsavelId))
+        if (validadores.Count > 0)
         {
-            throw new GmudOperacaoInvalidaException("O responsável técnico precisa ser um usuário ativo da wiki.");
+            var gestores = await usuarioRepository.GetIdsGestoresAtivosAsync(validadores, cancellationToken);
+
+            if (validadores.Any(id => !gestores.Contains(id)))
+            {
+                throw new GmudOperacaoInvalidaException("Os validadores precisam ser usuários ativos com perfil Editor ou Admin.");
+            }
         }
     }
 

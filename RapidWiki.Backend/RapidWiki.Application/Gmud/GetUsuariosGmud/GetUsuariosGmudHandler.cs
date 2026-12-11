@@ -1,12 +1,12 @@
 using MediatR;
-using RapidWiki.Application.Common.Dto;
+using RapidWiki.Application.Gmuds;
 
 namespace RapidWiki.Application.GetUsuariosGmud;
 
 /// <summary>
-/// Usuários ativos para escolher o responsável técnico e os validadores.
+/// Usuários ativos para escolher o responsável técnico, os executores e os validadores (só Editor ou Admin).
 /// </summary>
-public class GetUsuariosGmudHandler : IRequestHandler<GetUsuariosGmudRequest, IReadOnlyList<UsuarioResumoDto>>
+public class GetUsuariosGmudHandler : IRequestHandler<GetUsuariosGmudRequest, IReadOnlyList<UsuarioGmudDto>>
 {
     private readonly IUsuarioRepository _usuarioRepository;
 
@@ -15,6 +15,6 @@ public class GetUsuariosGmudHandler : IRequestHandler<GetUsuariosGmudRequest, IR
         _usuarioRepository = usuarioRepository;
     }
 
-    public Task<IReadOnlyList<UsuarioResumoDto>> Handle(GetUsuariosGmudRequest request, CancellationToken cancellationToken) =>
-        _usuarioRepository.GetAtivosAsync(cancellationToken);
+    public Task<IReadOnlyList<UsuarioGmudDto>> Handle(GetUsuariosGmudRequest request, CancellationToken cancellationToken) =>
+        _usuarioRepository.GetAtivosGmudAsync(cancellationToken);
 }

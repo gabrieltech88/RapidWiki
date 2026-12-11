@@ -4,7 +4,7 @@ using RapidWiki.Domain.Enums;
 namespace RapidWiki.Domain.Gmuds;
 
 /// <summary>
-/// Regras da GMUD, uma função por regra. Os códigos E (envio), V (validação dos setores), A (aprovação da emergencial),
+/// Regras da GMUD, uma função por regra. Os códigos E (envio), V (validação), A (aprovação da emergencial),
 /// F (encerramento da execução) e C (conclusão) aparecem no painel de regras e no guia docs/gmud.md.
 /// </summary>
 public static class GmudRegras
@@ -12,15 +12,13 @@ public static class GmudRegras
     public static IReadOnlyList<RegraResultado> Envio(Gmud gmud) =>
     [
         E01CamposObrigatorios(gmud),
-        E02SetoresImpactados(gmud),
+        E02Validadores(gmud),
         E03IndisponibilidadeEClientes(gmud),
         E04Janela(gmud),
-        E05PontoDeNaoRetorno(gmud),
-        E06Backup(gmud),
-        E07PassosDeExecucao(gmud),
-        E08Rollback(gmud),
-        E09ResponsavelTecnico(gmud),
-        E10Comunicacoes(gmud)
+        E05Backup(gmud),
+        E06PassosDeExecucao(gmud),
+        E07ResponsavelTecnico(gmud),
+        E08Comunicacoes(gmud)
     ];
 
     public static IReadOnlyList<RegraResultado> Encerramento(Gmud gmud) =>
@@ -32,12 +30,12 @@ public static class GmudRegras
 
     public static IReadOnlyList<RegraResultado> Validacao(Gmud gmud) =>
     [
-        V01SetoresDeAcordo(gmud)
+        V01ValidadoresDeAcordo(gmud)
     ];
 
     public static IReadOnlyList<RegraResultado> Conclusao(Gmud gmud) =>
     [
-        C01SetoresAvaliaram(gmud),
+        C01ValidadoresAvaliaram(gmud),
         C02AprovacaoEmergencial(gmud)
     ];
 
@@ -49,6 +47,7 @@ public static class GmudRegras
         if (Vazio(gmud.Titulo)) faltando.Add("título");
         if (Vazio(gmud.OQueSeraFeito)) faltando.Add("o que será feito");
         if (Vazio(gmud.Justificativa)) faltando.Add("justificativa");
+        if (Vazio(gmud.RiscoExecucao)) faltando.Add("risco da execução");
         if (Vazio(gmud.RiscoNaoImplementacao)) faltando.Add("risco da não implementação");
         if (gmud.AmbientesAfetados.Count == 0) faltando.Add("ambiente afetado");
 
@@ -57,31 +56,40 @@ public static class GmudRegras
             : Erro("E01", EtapaRegra.Envio, descricao, $"Preencha: {string.Join(", ", faltando)}.");
     }
 
-    public static RegraResultado E02SetoresImpactados(Gmud gmud)
+    public static RegraResultado E02Validadores(Gmud gmud)
     {
-        const string descricao = "Pelo menos um setor impactado, sem repetição e com o impacto descrito";
+        const string descricao = "Pelo menos um validador, que não seja o solicitante, o responsável técnico nem um executor";
 
-        if (gmud.Setores.Count == 0)
+        if (gmud.Validadores.Count == 0)
         {
-            return Erro("E02", EtapaRegra.Envio, descricao, "Informe pelo menos um setor impactado.");
+            return Erro("E02", EtapaRegra.Envio, descricao, "Aponte pelo menos um validador.");
         }
 
-        if (gmud.Setores.GroupBy(s => s.DepartamentoId).Any(g => g.Count() > 1))
+        var problemas = new List<string>();
+
+        if (gmud.Validadores.Any(v => v.UsuarioId == gmud.SolicitanteId))
         {
-            return Erro("E02", EtapaRegra.Envio, descricao, "O mesmo setor aparece mais de uma vez.");
+            problemas.Add("o solicitante não valida a própria GMUD");
         }
 
-        if (gmud.Setores.Any(s => s.TipoImpacto != TipoImpacto.SemImpacto && Vazio(s.Descricao)))
+        if (gmud.Validadores.Any(v => v.UsuarioId == gmud.ResponsavelTecnicoId))
         {
-            return Erro("E02", EtapaRegra.Envio, descricao, "Descreva o impacto em cada setor indisponível ou degradado.");
+            problemas.Add("o responsável técnico não valida a GMUD que executa");
         }
 
-        return Ok("E02", EtapaRegra.Envio, descricao);
+        if (gmud.Validadores.Any(v => gmud.Executores.Any(e => e.UsuarioId == v.UsuarioId)))
+        {
+            problemas.Add("um executor não valida a GMUD que executa");
+        }
+
+        return problemas.Count == 0
+            ? Ok("E02", EtapaRegra.Envio, descricao)
+            : Erro("E02", EtapaRegra.Envio, descricao, Frase(problemas));
     }
 
     public static RegraResultado E03IndisponibilidadeEClientes(Gmud gmud)
     {
-        const string descricao = "Indisponibilidade com duração e impacto em clientes com quantidade";
+        const string descricao = "Indisponibilidade com duração em blocos de 30 minutos e possível impacto em clientes com quantidade";
 
         if (!gmud.HaveraIndisponibilidade && !gmud.ImpactaClientes)
         {
@@ -92,7 +100,11 @@ public static class GmudRegras
 
         if (gmud.HaveraIndisponibilidade && gmud.DuracaoIndisponibilidadeMinutos is not > 0)
         {
-            problemas.Add("informe a duração da indisponibilidade em minutos");
+            problemas.Add("informe a duração estimada da indisponibilidade");
+        }
+        else if (gmud.HaveraIndisponibilidade && gmud.DuracaoIndisponibilidadeMinutos % Gmud.BlocoIndisponibilidadeMinutos != 0)
+        {
+            problemas.Add("informe a duração da indisponibilidade em blocos de 30 minutos");
         }
 
         if (gmud.ImpactaClientes && gmud.QuantidadeClientes is not > 0)
@@ -107,7 +119,7 @@ public static class GmudRegras
 
     public static RegraResultado E04Janela(Gmud gmud)
     {
-        const string descricao = "Início < fim ≤ deadline";
+        const string descricao = "Início < fim ≤ deadline; data alternativa depois do início";
 
         if (gmud.InicioPrevisto is null || gmud.FimPrevisto is null || gmud.Deadline is null)
         {
@@ -124,148 +136,92 @@ public static class GmudRegras
             return Erro("E04", EtapaRegra.Envio, descricao, "O deadline não pode ser antes do fim previsto.");
         }
 
+        if (gmud.DataAlternativa is not null && gmud.DataAlternativa <= gmud.InicioPrevisto)
+        {
+            return Erro("E04", EtapaRegra.Envio, descricao, "A data alternativa precisa ser depois do início previsto.");
+        }
+
         return Ok("E04", EtapaRegra.Envio, descricao);
     }
 
-    public static RegraResultado E05PontoDeNaoRetorno(Gmud gmud)
+    public static RegraResultado E05Backup(Gmud gmud)
     {
-        const string descricao = "Ponto de não retorno dentro da janela e com tempo para o rollback";
+        const string descricao = "Backup de dados com responsável e feito antes do início";
 
-        if (gmud.PontoNaoRetorno is null)
+        if (!gmud.PrecisaBackup)
         {
-            return gmud.Risco == NivelRisco.Alto
-                ? Erro("E05", EtapaRegra.Envio, descricao, "Risco Alto exige ponto de não retorno.")
-                : NaoAplicavel("E05", EtapaRegra.Envio, descricao);
+            return NaoAplicavel("E05", EtapaRegra.Envio, descricao);
         }
 
-        if (gmud.InicioPrevisto is null || gmud.Deadline is null)
+        if (Vazio(gmud.BackupResponsavel) || gmud.BackupEm is null)
         {
-            return Erro("E05", EtapaRegra.Envio, descricao, "Preencha a janela para conferir o ponto de não retorno.");
+            return Erro("E05", EtapaRegra.Envio, descricao, "Informe o responsável e a data/hora do backup.");
         }
 
-        var pontoNaoRetorno = gmud.PontoNaoRetorno.Value;
-
-        if (pontoNaoRetorno < gmud.InicioPrevisto || pontoNaoRetorno > gmud.Deadline)
+        if (gmud.InicioPrevisto is not null && gmud.BackupEm >= gmud.InicioPrevisto)
         {
-            return Erro("E05", EtapaRegra.Envio, descricao, "O ponto de não retorno precisa ficar entre o início e o deadline.");
-        }
-
-        if (gmud.TempoRollbackMinutos is > 0
-            && pontoNaoRetorno.AddMinutes(gmud.TempoRollbackMinutos.Value) > gmud.Deadline)
-        {
-            return Erro("E05", EtapaRegra.Envio, descricao,
-                "Ponto de não retorno + tempo de rollback ultrapassa o deadline.");
+            return Erro("E05", EtapaRegra.Envio, descricao, "O backup precisa ser feito antes do início da janela.");
         }
 
         return Ok("E05", EtapaRegra.Envio, descricao);
     }
 
-    public static RegraResultado E06Backup(Gmud gmud)
-    {
-        const string descricao = "Backup com responsável e feito antes do início";
-
-        if (!gmud.PrecisaBackup)
-        {
-            return NaoAplicavel("E06", EtapaRegra.Envio, descricao);
-        }
-
-        if (Vazio(gmud.BackupResponsavel) || gmud.BackupEm is null)
-        {
-            return Erro("E06", EtapaRegra.Envio, descricao, "Informe o responsável e a data/hora do backup.");
-        }
-
-        if (gmud.InicioPrevisto is not null && gmud.BackupEm >= gmud.InicioPrevisto)
-        {
-            return Erro("E06", EtapaRegra.Envio, descricao, "O backup precisa ser feito antes do início da janela.");
-        }
-
-        return Ok("E06", EtapaRegra.Envio, descricao);
-    }
-
-    public static RegraResultado E07PassosDeExecucao(Gmud gmud)
+    public static RegraResultado E06PassosDeExecucao(Gmud gmud)
     {
         const string descricao = "Pelo menos um passo de execução, com descrição e responsável";
         var passos = gmud.PassosExecucao.ToList();
 
         if (passos.Count == 0)
         {
-            return Erro("E07", EtapaRegra.Envio, descricao, "Inclua pelo menos um passo no plano de execução.");
+            return Erro("E06", EtapaRegra.Envio, descricao, "Inclua pelo menos um passo no plano de execução.");
         }
 
         if (passos.Any(PassoIncompleto))
         {
-            return Erro("E07", EtapaRegra.Envio, descricao, "Todo passo de execução precisa de descrição e responsável.");
+            return Erro("E06", EtapaRegra.Envio, descricao, "Todo passo de execução precisa de descrição e responsável.");
         }
 
-        return Ok("E07", EtapaRegra.Envio, descricao);
+        return Ok("E06", EtapaRegra.Envio, descricao);
     }
 
-    public static RegraResultado E08Rollback(Gmud gmud)
-    {
-        const string descricao = "Risco Médio ou Alto com mitigação e plano de rollback";
-        var passos = gmud.PassosRollback.ToList();
-        var problemas = new List<string>();
-
-        if (passos.Any(PassoIncompleto))
-        {
-            problemas.Add("todo passo de rollback precisa de descrição e responsável");
-        }
-
-        if (gmud.Risco != NivelRisco.Baixo)
-        {
-            if (Vazio(gmud.Mitigacao)) problemas.Add("descreva a mitigação do risco");
-            if (Vazio(gmud.CriterioRollback)) problemas.Add("informe o critério de acionamento do rollback");
-            if (gmud.TempoRollbackMinutos is not > 0) problemas.Add("informe o tempo estimado de rollback");
-            if (passos.Count == 0) problemas.Add("inclua pelo menos um passo de rollback");
-        }
-
-        if (problemas.Count > 0)
-        {
-            return Erro("E08", EtapaRegra.Envio, descricao, Frase(problemas));
-        }
-
-        return gmud.Risco == NivelRisco.Baixo && passos.Count == 0
-            ? NaoAplicavel("E08", EtapaRegra.Envio, descricao)
-            : Ok("E08", EtapaRegra.Envio, descricao);
-    }
-
-    public static RegraResultado E09ResponsavelTecnico(Gmud gmud)
+    public static RegraResultado E07ResponsavelTecnico(Gmud gmud)
     {
         const string descricao = "Responsável técnico definido";
 
         return gmud.ResponsavelTecnicoId is null
-            ? Erro("E09", EtapaRegra.Envio, descricao, "Defina o responsável técnico.")
-            : Ok("E09", EtapaRegra.Envio, descricao);
+            ? Erro("E07", EtapaRegra.Envio, descricao, "Defina o responsável técnico.")
+            : Ok("E07", EtapaRegra.Envio, descricao);
     }
 
-    public static RegraResultado E10Comunicacoes(Gmud gmud)
+    public static RegraResultado E08Comunicacoes(Gmud gmud)
     {
         const string descricao = "Partes a comunicar com canal e momento";
 
         if (gmud.Comunicacoes.Any(c => Vazio(c.Parte) || c.Canal is null || c.Momento is null))
         {
-            return Erro("E10", EtapaRegra.Envio, descricao, "Toda comunicação precisa de parte, canal e momento.");
+            return Erro("E08", EtapaRegra.Envio, descricao, "Toda comunicação precisa de parte, canal e momento.");
         }
 
         if (gmud.ImpactaClientes && gmud.Comunicacoes.Count == 0)
         {
-            return Erro("E10", EtapaRegra.Envio, descricao, "A GMUD impacta clientes: registre pelo menos uma comunicação.");
+            return Erro("E08", EtapaRegra.Envio, descricao, "A GMUD pode impactar clientes: registre pelo menos uma comunicação.");
         }
 
         return gmud.Comunicacoes.Count == 0
-            ? NaoAplicavel("E10", EtapaRegra.Envio, descricao)
-            : Ok("E10", EtapaRegra.Envio, descricao);
+            ? NaoAplicavel("E08", EtapaRegra.Envio, descricao)
+            : Ok("E08", EtapaRegra.Envio, descricao);
     }
 
-    public static RegraResultado V01SetoresDeAcordo(Gmud gmud)
+    public static RegraResultado V01ValidadoresDeAcordo(Gmud gmud)
     {
-        const string descricao = "Todos os setores impactados De acordo";
-        var total = gmud.Setores.Count;
-        var deAcordo = gmud.Setores.Count(s => s.StatusValidacao == StatusValidacao.DeAcordo);
+        const string descricao = "Todos os validadores De acordo";
+        var pendentes = gmud.Validadores.Where(v => v.StatusValidacao != StatusValidacao.DeAcordo).ToList();
+        var total = gmud.Validadores.Count;
 
-        return deAcordo == total
+        return pendentes.Count == 0
             ? Ok("V01", EtapaRegra.Validacao, descricao)
-            : Erro("V01", EtapaRegra.Validacao, descricao, $"{deAcordo} de {total} setores De acordo. Aguarde os demais.");
+            : Erro("V01", EtapaRegra.Validacao, descricao,
+                $"{total - pendentes.Count} de {total} validadores De acordo. Aguardando: {Nomes(pendentes)}.");
     }
 
     public static RegraResultado A01AprovadorDiferenteDoSolicitante(Gmud gmud, Guid aprovadorId)
@@ -302,16 +258,11 @@ public static class GmudRegras
 
     public static RegraResultado F02StatusDosPassos(Gmud gmud)
     {
-        const string descricao = "Todo passo de execução com status; rollback com status se a GMUD foi revertida";
+        const string descricao = "Todo passo de execução com status";
 
         if (gmud.PassosExecucao.Any(p => p.Status == StatusPassoGmud.Pendente))
         {
             return Erro("F02", EtapaRegra.Encerramento, descricao, "Registre o status de todos os passos de execução.");
-        }
-
-        if (gmud.Resultado == ResultadoGmud.Revertida && gmud.PassosRollback.Any(p => p.Status == StatusPassoGmud.Pendente))
-        {
-            return Erro("F02", EtapaRegra.Encerramento, descricao, "A GMUD foi revertida: registre o status dos passos de rollback.");
         }
 
         return Ok("F02", EtapaRegra.Encerramento, descricao);
@@ -335,15 +286,16 @@ public static class GmudRegras
             : Ok("F03", EtapaRegra.Encerramento, descricao);
     }
 
-    public static RegraResultado C01SetoresAvaliaram(Gmud gmud)
+    public static RegraResultado C01ValidadoresAvaliaram(Gmud gmud)
     {
-        const string descricao = "Todos os setores impactados comentaram a execução";
-        var total = gmud.Setores.Count;
-        var avaliados = gmud.Setores.Count(s => s.StatusAvaliacao != StatusAvaliacao.Pendente);
+        const string descricao = "Todos os validadores comentaram a execução";
+        var pendentes = gmud.Validadores.Where(v => v.StatusAvaliacao == StatusAvaliacao.Pendente).ToList();
+        var total = gmud.Validadores.Count;
 
-        return avaliados == total
+        return pendentes.Count == 0
             ? Ok("C01", EtapaRegra.Conclusao, descricao)
-            : Erro("C01", EtapaRegra.Conclusao, descricao, $"{avaliados} de {total} setores comentaram a execução.");
+            : Erro("C01", EtapaRegra.Conclusao, descricao,
+                $"{total - pendentes.Count} de {total} validadores comentaram a execução. Aguardando: {Nomes(pendentes)}.");
     }
 
     public static RegraResultado C02AprovacaoEmergencial(Gmud gmud)
@@ -361,6 +313,14 @@ public static class GmudRegras
     }
 
     private static bool PassoIncompleto(GmudPasso passo) => Vazio(passo.Descricao) || Vazio(passo.Responsavel);
+
+    /// <summary>
+    /// Nomes dos validadores, quando carregados com a GMUD; senão, a quantidade.
+    /// </summary>
+    private static string Nomes(IReadOnlyList<GmudValidador> validadores) =>
+        validadores.All(v => v.Usuario is not null)
+            ? string.Join(", ", validadores.Select(v => v.Usuario.Nome).Order())
+            : $"{validadores.Count} validador(es)";
 
     private static bool Vazio(string? texto) => string.IsNullOrWhiteSpace(texto);
 

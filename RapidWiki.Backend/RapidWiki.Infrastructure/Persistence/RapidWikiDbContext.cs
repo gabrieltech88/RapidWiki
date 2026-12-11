@@ -88,14 +88,14 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             gmud.HasIndex(g => g.InicioPrevisto);
 
             gmud.Ignore(g => g.PassosExecucao);
-            gmud.Ignore(g => g.PassosRollback);
             gmud.Ignore(g => g.AprovacaoPendente);
 
             gmud.HasOne(g => g.Solicitante).WithMany().HasForeignKey(g => g.SolicitanteId).OnDelete(DeleteBehavior.Restrict);
             gmud.HasOne(g => g.ResponsavelTecnico).WithMany().HasForeignKey(g => g.ResponsavelTecnicoId).OnDelete(DeleteBehavior.Restrict);
             gmud.HasOne(g => g.Aprovador).WithMany().HasForeignKey(g => g.AprovadorId).OnDelete(DeleteBehavior.Restrict);
 
-            gmud.HasMany(g => g.Setores).WithOne().HasForeignKey(s => s.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.Executores).WithOne().HasForeignKey(e => e.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.Validadores).WithOne().HasForeignKey(v => v.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Passos).WithOne().HasForeignKey(p => p.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Comunicacoes).WithOne().HasForeignKey(c => c.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Historico).WithOne().HasForeignKey(h => h.GmudId).OnDelete(DeleteBehavior.Cascade);
@@ -103,13 +103,20 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             gmud.HasOne(g => g.GmudOrigem).WithMany(g => g.Correcoes).HasForeignKey(g => g.GmudOrigemId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<GmudSetorImpactado>(setor =>
+        modelBuilder.Entity<GmudExecutor>(executor =>
         {
-            setor.ToTable("GmudSetoresImpactados");
-            setor.Property(s => s.Id).ValueGeneratedNever();
-            setor.HasOne(s => s.Departamento).WithMany().HasForeignKey(s => s.DepartamentoId).OnDelete(DeleteBehavior.Restrict);
-            setor.HasOne(s => s.Validador).WithMany().HasForeignKey(s => s.ValidadorId).OnDelete(DeleteBehavior.Restrict);
-            setor.HasOne(s => s.Avaliador).WithMany().HasForeignKey(s => s.AvaliadorId).OnDelete(DeleteBehavior.Restrict);
+            executor.ToTable("GmudExecutores");
+            executor.Property(e => e.Id).ValueGeneratedNever();
+            executor.HasOne(e => e.Usuario).WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            executor.HasIndex(e => new { e.GmudId, e.UsuarioId }).IsUnique();
+        });
+
+        modelBuilder.Entity<GmudValidador>(validador =>
+        {
+            validador.ToTable("GmudValidadores");
+            validador.Property(v => v.Id).ValueGeneratedNever();
+            validador.HasOne(v => v.Usuario).WithMany().HasForeignKey(v => v.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            validador.HasIndex(v => new { v.GmudId, v.UsuarioId }).IsUnique();
         });
 
         modelBuilder.Entity<GmudPasso>(passo =>
@@ -155,7 +162,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             valor => valor.HasValue && valor.Value.Kind == DateTimeKind.Local ? valor.Value.ToUniversalTime() : valor,
             valor => valor.HasValue ? DateTime.SpecifyKind(valor.Value, DateTimeKind.Utc) : valor);
 
-        Type[] entidadesGmud = [typeof(Gmud), typeof(GmudSetorImpactado), typeof(GmudPasso), typeof(GmudComunicacao), typeof(GmudHistorico), typeof(GmudOcorrencia)];
+        Type[] entidadesGmud = [typeof(Gmud), typeof(GmudExecutor), typeof(GmudValidador), typeof(GmudPasso), typeof(GmudComunicacao), typeof(GmudHistorico), typeof(GmudOcorrencia)];
 
         foreach (var tipo in entidadesGmud)
         {

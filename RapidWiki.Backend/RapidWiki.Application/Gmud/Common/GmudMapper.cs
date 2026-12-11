@@ -19,25 +19,26 @@ internal static class GmudMapper
         Solicitante = Resumo(gmud.Solicitante),
         OQueSeraFeito = gmud.OQueSeraFeito,
         Justificativa = gmud.Justificativa,
-        RiscoNaoImplementacao = gmud.RiscoNaoImplementacao,
         ProtocolosIxc = gmud.ProtocolosIxc.ToList(),
         AmbientesAfetados = gmud.AmbientesAfetados.ToList(),
         HaveraIndisponibilidade = gmud.HaveraIndisponibilidade,
         DuracaoIndisponibilidadeMinutos = gmud.DuracaoIndisponibilidadeMinutos,
         ImpactaClientes = gmud.ImpactaClientes,
         QuantidadeClientes = gmud.QuantidadeClientes,
+        ObservacaoClientes = gmud.ObservacaoClientes,
         Risco = gmud.Risco,
-        Mitigacao = gmud.Mitigacao,
+        RiscoExecucao = gmud.RiscoExecucao,
+        RiscoNaoImplementacao = gmud.RiscoNaoImplementacao,
         InicioPrevisto = gmud.InicioPrevisto,
         FimPrevisto = gmud.FimPrevisto,
         Deadline = gmud.Deadline,
-        PontoNaoRetorno = gmud.PontoNaoRetorno,
+        DataAlternativa = gmud.DataAlternativa,
         PrecisaBackup = gmud.PrecisaBackup,
         BackupResponsavel = gmud.BackupResponsavel,
         BackupEm = gmud.BackupEm,
-        CriterioRollback = gmud.CriterioRollback,
-        TempoRollbackMinutos = gmud.TempoRollbackMinutos,
         ResponsavelTecnico = ResumoOpcional(gmud.ResponsavelTecnico),
+        RecursosNecessarios = gmud.RecursosNecessarios,
+        Executores = gmud.Executores.Select(e => Resumo(e.Usuario)).OrderBy(u => u.Nome).ToList(),
         Aprovador = ResumoOpcional(gmud.Aprovador),
         AprovadoEm = gmud.AprovadoEm,
         ParecerAprovacao = gmud.ParecerAprovacao,
@@ -52,24 +53,19 @@ internal static class GmudMapper
         Correcoes = gmud.Correcoes.OrderBy(c => c.CriadoEm).Select(Referencia).ToList(),
         CriadoEm = gmud.CriadoEm,
         AtualizadoEm = gmud.AtualizadoEm,
-        Setores = gmud.Setores
-            .OrderBy(s => s.Departamento.Nome)
-            .Select(s => new GmudSetorDto(
-                s.Id,
-                new DepartamentoDto { Id = s.Departamento.Id, Nome = s.Departamento.Nome },
-                s.TipoImpacto,
-                s.Descricao,
-                ResumoOpcional(s.Validador),
-                s.StatusValidacao,
-                s.ObservacaoValidacao,
-                s.ValidadoEm,
-                ResumoOpcional(s.Avaliador),
-                s.StatusAvaliacao,
-                s.ComentarioAvaliacao,
-                s.AvaliadoEm))
+        Validadores = gmud.Validadores
+            .OrderBy(v => v.Usuario.Nome)
+            .Select(v => new GmudValidadorDto(
+                v.Id,
+                Resumo(v.Usuario),
+                v.StatusValidacao,
+                v.ObservacaoValidacao,
+                v.ValidadoEm,
+                v.StatusAvaliacao,
+                v.ComentarioAvaliacao,
+                v.AvaliadoEm))
             .ToList(),
         PassosExecucao = gmud.PassosExecucao.Select(Passo).ToList(),
-        PassosRollback = gmud.PassosRollback.Select(Passo).ToList(),
         Comunicacoes = gmud.Comunicacoes
             .OrderBy(c => c.Ordem)
             .Select(c => new GmudComunicacaoDto(c.Id, c.Ordem, c.Parte, c.Contato, c.Canal, c.Momento, c.Enviada, c.EnviadaEm, ResumoOpcional(c.EnviadaPor)))

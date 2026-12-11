@@ -5,7 +5,7 @@ using RapidWiki.Application.Interfaces;
 namespace RapidWiki.Application.RegistrarValidacaoGmud;
 
 /// <summary>
-/// Registra De acordo ou Não de acordo do setor. Quem pode validar é conferido pelo domínio.
+/// Registra De acordo ou Não de acordo do validador. Quem pode validar é conferido pelo domínio.
 /// </summary>
 public class RegistrarValidacaoGmudHandler : IRequestHandler<RegistrarValidacaoGmudRequest, Guid>
 {
@@ -31,7 +31,7 @@ public class RegistrarValidacaoGmudHandler : IRequestHandler<RegistrarValidacaoG
         var gmud = await GmudSuporte.CarregarAsync(_gmudRepository, request.Id, cancellationToken);
         var ator = await GmudSuporte.AtorAsync(_currentUser, _usuarioRepository);
 
-        gmud.RegistrarValidacao(ator, request.SetorId, request.Status, request.Observacao);
+        gmud.RegistrarValidacao(ator, request.Status, request.Observacao);
 
         await _unitOfWork.SaveChangesAsync();
 

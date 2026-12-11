@@ -7,7 +7,6 @@ public class GmudPasso
     public Guid Id { get; private set; }
     public Guid GmudId { get; private set; }
 
-    public TipoPassoGmud Tipo { get; private set; }
     public int Ordem { get; private set; }
     public string Descricao { get; private set; } = string.Empty;
     public string Responsavel { get; private set; } = string.Empty;
@@ -21,10 +20,9 @@ public class GmudPasso
     {
     }
 
-    internal GmudPasso(TipoPassoGmud tipo, int ordem, string descricao, string responsavel)
+    internal GmudPasso(int ordem, string descricao, string responsavel)
     {
         Id = Guid.NewGuid();
-        Tipo = tipo;
         Ordem = ordem;
         Descricao = descricao;
         Responsavel = responsavel;

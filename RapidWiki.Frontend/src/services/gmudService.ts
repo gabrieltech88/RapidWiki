@@ -14,7 +14,7 @@ import type {
     StatusPassoGmud,
     StatusValidacao,
     TipoOcorrencia,
-    UsuarioResumo,
+    UsuarioGmud,
 } from "@/types/Gmud";
 
 const BASE = "/gmud";
@@ -84,7 +84,7 @@ export function getGmuds(filtros: GmudFiltros, signal?: AbortSignal): Promise<Gm
                 search: filtros.search?.trim() || undefined,
                 status: filtros.status,
                 tipo: filtros.tipo,
-                departamentoId: filtros.departamentoId,
+                ambiente: filtros.ambiente,
                 de: filtros.de,
                 ate: filtros.ate,
             },
@@ -102,9 +102,9 @@ export function getGmud(id: string, signal?: AbortSignal): Promise<GmudDetalhe> 
     }, "Não foi possível carregar a GMUD.");
 }
 
-export function getUsuariosGmud(signal?: AbortSignal): Promise<UsuarioResumo[]> {
+export function getUsuariosGmud(signal?: AbortSignal): Promise<UsuarioGmud[]> {
     return executar(async () => {
-        const { data } = await api.get<UsuarioResumo[]>(`${BASE}/get_usuarios`, { signal });
+        const { data } = await api.get<UsuarioGmud[]>(`${BASE}/get_usuarios`, { signal });
         return data;
     }, "Não foi possível carregar os usuários.");
 }
@@ -165,11 +165,11 @@ export const registrarPassoGmud = (id: string, passoId: string, status: StatusPa
 export const registrarComunicacaoGmud = (id: string, comunicacaoId: string, enviada: boolean) =>
     put(`${id}/comunicacoes/${comunicacaoId}`, { enviada }, "Não foi possível registrar a comunicação.");
 
-export const registrarValidacaoGmud = (id: string, setorId: string, status: StatusValidacao, observacao: string) =>
-    put(`${id}/setores/${setorId}/validacao`, { status, observacao: observacao.trim() || null }, "Não foi possível registrar a validação.");
+export const registrarValidacaoGmud = (id: string, status: StatusValidacao, observacao: string) =>
+    put(`${id}/validacao`, { status, observacao: observacao.trim() || null }, "Não foi possível registrar a validação.");
 
-export const registrarAvaliacaoGmud = (id: string, setorId: string, status: StatusAvaliacao, comentario: string) =>
-    put(`${id}/setores/${setorId}/avaliacao`, { status, comentario }, "Não foi possível registrar o comentário.");
+export const registrarAvaliacaoGmud = (id: string, status: StatusAvaliacao, comentario: string) =>
+    put(`${id}/avaliacao`, { status, comentario }, "Não foi possível registrar o comentário.");
 
 export const encerrarExecucaoGmud = (id: string, fimReal: string, resultado: ResultadoGmud, observacoes: string) =>
     post(`${id}/encerrar_execucao`, { fimReal, resultado, observacoes }, "Não foi possível encerrar a execução.");

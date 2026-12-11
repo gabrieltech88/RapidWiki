@@ -5,10 +5,8 @@ import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } f
 
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
-import { CANAL, deInputLocal, MOMENTO, opcoes, paraInputLocal, PRIORIDADE, RISCO, TIPO_GMUD, TIPO_IMPACTO } from "@/lib/gmud";
-import { getDepartmentsForProcedure } from "@/services/departmentService";
+import { CANAL, deInputLocal, formatarDuracao, MOMENTO, opcoes, paraInputLocal, PRIORIDADE, RISCO, TIPO_GMUD } from "@/lib/gmud";
 import { createGmud, getAmbientesGmud, getGmud, getUsuariosGmud, GmudApiError, updateGmud } from "@/services/gmudService";
-import type { Department } from "@/types/Department";
 import type {
     CanalComunicacao,
     GmudDetalhe,
@@ -19,8 +17,7 @@ import type {
     NivelRisco,
     PrioridadeGmud,
     TipoGmud,
-    TipoImpacto,
-    UsuarioResumo,
+    UsuarioGmud,
 } from "@/types/Gmud";
 
 import styles from "./Gmud.module.css";
@@ -29,15 +26,11 @@ import { Carregando, RegrasLista } from "./GmudParts";
 const TITULO_MAXIMO = 120;
 const PROTOCOLO_MAXIMO = 50;
 
+/** Duração da indisponibilidade: blocos de 30 minutos até 24 horas. */
+const DURACOES = Array.from({ length: 48 }, (_, indice) => (indice + 1) * 30);
+
 let proximaChave = 0;
 const novaChave = () => `item-${++proximaChave}`;
-
-interface SetorForm {
-    chave: string;
-    departamentoId: string;
-    tipoImpacto: TipoImpacto;
-    descricao: string;
-}
 
 interface PassoForm {
     chave: string;
@@ -60,28 +53,28 @@ interface FormState {
     prioridade: PrioridadeGmud;
     oQueSeraFeito: string;
     justificativa: string;
-    riscoNaoImplementacao: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: string;
     impactaClientes: boolean;
     quantidadeClientes: string;
+    observacaoClientes: string;
     risco: NivelRisco;
-    mitigacao: string;
+    riscoExecucao: string;
+    riscoNaoImplementacao: string;
     inicioPrevisto: string;
     fimPrevisto: string;
     deadline: string;
-    pontoNaoRetorno: string;
+    dataAlternativa: string;
     precisaBackup: boolean;
     backupResponsavel: string;
     backupEm: string;
-    criterioRollback: string;
-    tempoRollbackMinutos: string;
     responsavelTecnicoId: string;
-    setores: SetorForm[];
+    executorIds: string[];
+    validadorIds: string[];
+    recursosNecessarios: string;
     passosExecucao: PassoForm[];
-    passosRollback: PassoForm[];
     comunicacoes: ComunicacaoForm[];
 }
 
@@ -91,28 +84,28 @@ const VAZIO: FormState = {
     prioridade: "Media",
     oQueSeraFeito: "",
     justificativa: "",
-    riscoNaoImplementacao: "",
     protocolosIxc: [],
     ambientesAfetados: [],
     haveraIndisponibilidade: false,
     duracaoIndisponibilidadeMinutos: "",
     impactaClientes: false,
     quantidadeClientes: "",
+    observacaoClientes: "",
     risco: "Baixo",
-    mitigacao: "",
+    riscoExecucao: "",
+    riscoNaoImplementacao: "",
     inicioPrevisto: "",
     fimPrevisto: "",
     deadline: "",
-    pontoNaoRetorno: "",
+    dataAlternativa: "",
     precisaBackup: false,
     backupResponsavel: "",
     backupEm: "",
-    criterioRollback: "",
-    tempoRollbackMinutos: "",
     responsavelTecnicoId: "",
-    setores: [],
+    executorIds: [],
+    validadorIds: [],
+    recursosNecessarios: "",
     passosExecucao: [],
-    passosRollback: [],
     comunicacoes: [],
 };
 
@@ -127,13 +120,13 @@ function numero(valor: string): number | null {
     return Number.isFinite(convertido) ? Math.trunc(convertido) : null;
 }
 
-function setoresDe(gmud: GmudDetalhe): SetorForm[] {
-    return gmud.setores.map((setor) => ({
-        chave: novaChave(),
-        departamentoId: setor.departamento.id,
-        tipoImpacto: setor.tipoImpacto,
-        descricao: setor.descricao,
-    }));
+function pessoasDe(gmud: GmudDetalhe) {
+    return {
+        responsavelTecnicoId: gmud.responsavelTecnico?.id ?? "",
+        executorIds: gmud.executores.map((executor) => executor.id),
+        validadorIds: gmud.validadores.map((validador) => validador.usuario.id),
+        recursosNecessarios: gmud.recursosNecessarios,
+    };
 }
 
 function comunicacoesDe(gmud: GmudDetalhe): ComunicacaoForm[] {
@@ -147,42 +140,36 @@ function comunicacoesDe(gmud: GmudDetalhe): ComunicacaoForm[] {
 }
 
 function deDetalhe(gmud: GmudDetalhe): FormState {
-    const passos = (lista: GmudDetalhe["passosExecucao"]) =>
-        lista.map((passo) => ({ chave: novaChave(), descricao: passo.descricao, responsavel: passo.responsavel }));
-
     return {
         titulo: gmud.titulo,
         tipo: gmud.tipo,
         prioridade: gmud.prioridade,
         oQueSeraFeito: gmud.oQueSeraFeito,
         justificativa: gmud.justificativa,
-        riscoNaoImplementacao: gmud.riscoNaoImplementacao,
         protocolosIxc: gmud.protocolosIxc,
         ambientesAfetados: gmud.ambientesAfetados,
         haveraIndisponibilidade: gmud.haveraIndisponibilidade,
         duracaoIndisponibilidadeMinutos: texto(gmud.duracaoIndisponibilidadeMinutos),
         impactaClientes: gmud.impactaClientes,
         quantidadeClientes: texto(gmud.quantidadeClientes),
+        observacaoClientes: gmud.observacaoClientes,
         risco: gmud.risco,
-        mitigacao: gmud.mitigacao,
+        riscoExecucao: gmud.riscoExecucao,
+        riscoNaoImplementacao: gmud.riscoNaoImplementacao,
         inicioPrevisto: paraInputLocal(gmud.inicioPrevisto),
         fimPrevisto: paraInputLocal(gmud.fimPrevisto),
         deadline: paraInputLocal(gmud.deadline),
-        pontoNaoRetorno: paraInputLocal(gmud.pontoNaoRetorno),
+        dataAlternativa: paraInputLocal(gmud.dataAlternativa),
         precisaBackup: gmud.precisaBackup,
         backupResponsavel: gmud.backupResponsavel,
         backupEm: paraInputLocal(gmud.backupEm),
-        criterioRollback: gmud.criterioRollback,
-        tempoRollbackMinutos: texto(gmud.tempoRollbackMinutos),
-        responsavelTecnicoId: gmud.responsavelTecnico?.id ?? "",
-        setores: setoresDe(gmud),
-        passosExecucao: passos(gmud.passosExecucao),
-        passosRollback: passos(gmud.passosRollback),
+        ...pessoasDe(gmud),
+        passosExecucao: gmud.passosExecucao.map((passo) => ({ chave: novaChave(), descricao: passo.descricao, responsavel: passo.responsavel })),
         comunicacoes: comunicacoesDe(gmud),
     };
 }
 
-/** Correção: parte dos setores, ambientes, protocolos, pessoas e comunicação da GMUD original; o plano é novo. */
+/** Correção: parte dos ambientes, protocolos, pessoas e comunicação da GMUD original; o plano é novo. */
 function deOrigem(origem: GmudDetalhe): FormState {
     return {
         ...VAZIO,
@@ -194,9 +181,9 @@ function deOrigem(origem: GmudDetalhe): FormState {
         duracaoIndisponibilidadeMinutos: texto(origem.duracaoIndisponibilidadeMinutos),
         impactaClientes: origem.impactaClientes,
         quantidadeClientes: texto(origem.quantidadeClientes),
+        observacaoClientes: origem.observacaoClientes,
         risco: origem.risco,
-        responsavelTecnicoId: origem.responsavelTecnico?.id ?? "",
-        setores: setoresDe(origem),
+        ...pessoasDe(origem),
         comunicacoes: comunicacoesDe(origem),
     };
 }
@@ -208,28 +195,28 @@ function paraFormulario(form: FormState): GmudFormulario {
         prioridade: form.prioridade,
         oQueSeraFeito: form.oQueSeraFeito,
         justificativa: form.justificativa,
-        riscoNaoImplementacao: form.riscoNaoImplementacao,
         protocolosIxc: form.protocolosIxc,
         ambientesAfetados: form.ambientesAfetados,
         haveraIndisponibilidade: form.haveraIndisponibilidade,
         duracaoIndisponibilidadeMinutos: form.haveraIndisponibilidade ? numero(form.duracaoIndisponibilidadeMinutos) : null,
         impactaClientes: form.impactaClientes,
         quantidadeClientes: form.impactaClientes ? numero(form.quantidadeClientes) : null,
+        observacaoClientes: form.impactaClientes ? form.observacaoClientes : "",
         risco: form.risco,
-        mitigacao: form.mitigacao,
+        riscoExecucao: form.riscoExecucao,
+        riscoNaoImplementacao: form.riscoNaoImplementacao,
         inicioPrevisto: deInputLocal(form.inicioPrevisto),
         fimPrevisto: deInputLocal(form.fimPrevisto),
         deadline: deInputLocal(form.deadline),
-        pontoNaoRetorno: deInputLocal(form.pontoNaoRetorno),
+        dataAlternativa: deInputLocal(form.dataAlternativa),
         precisaBackup: form.precisaBackup,
         backupResponsavel: form.precisaBackup ? form.backupResponsavel : "",
         backupEm: form.precisaBackup ? deInputLocal(form.backupEm) : null,
-        criterioRollback: form.criterioRollback,
-        tempoRollbackMinutos: numero(form.tempoRollbackMinutos),
         responsavelTecnicoId: form.responsavelTecnicoId || null,
-        setores: form.setores.map(({ departamentoId, tipoImpacto, descricao }) => ({ departamentoId, tipoImpacto, descricao })),
+        executorIds: form.executorIds,
+        validadorIds: form.validadorIds,
+        recursosNecessarios: form.recursosNecessarios,
         passosExecucao: form.passosExecucao.map(({ descricao, responsavel }) => ({ descricao, responsavel })),
-        passosRollback: form.passosRollback.map(({ descricao, responsavel }) => ({ descricao, responsavel })),
         comunicacoes: form.comunicacoes.map(({ parte, contato, canal, momento }) => ({
             parte,
             contato,
@@ -374,26 +361,75 @@ function Protocolos({ valores, onChange }: { valores: string[]; onChange: (valor
     );
 }
 
-function Passos({ itens, rotulo, onChange }: { itens: PassoForm[]; rotulo: string; onChange: (itens: PassoForm[]) => void }) {
+/** Escolha de vários usuários: seleciona na lista e o usuário vira um chip removível. */
+function SeletorUsuarios({ id, rotulo, dica, usuarios, valores, onChange }: {
+    id: string;
+    rotulo: string;
+    dica: string;
+    usuarios: UsuarioGmud[];
+    valores: string[];
+    onChange: (valores: string[]) => void;
+}) {
+    const nomes = new Map(usuarios.map((usuario) => [usuario.id, usuario.nome]));
+    const disponiveis = usuarios.filter((usuario) => !valores.includes(usuario.id));
+
+    return (
+        <div className={styles.field}>
+            <label htmlFor={id}>{rotulo}</label>
+            <select
+                id={id}
+                value=""
+                onChange={(event) => event.target.value && onChange([...valores, event.target.value])}
+            >
+                <option value="">{disponiveis.length > 0 ? "Adicionar…" : "Ninguém disponível"}</option>
+                {disponiveis.map((usuario) => (
+                    <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
+                ))}
+            </select>
+            {valores.length > 0 ? (
+                <ul className={styles.chips} aria-label={rotulo}>
+                    {valores.map((valor) => (
+                        <li key={valor} className={styles.chip}>
+                            {nomes.get(valor) ?? "Usuário indisponível"}
+                            <button
+                                type="button"
+                                onClick={() => onChange(valores.filter((atual) => atual !== valor))}
+                                aria-label={`Remover ${nomes.get(valor) ?? "usuário"} de ${rotulo.toLowerCase()}`}
+                            >
+                                <X size={12} aria-hidden="true" />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <span className={styles.fieldHint}>{dica}</span>
+            )}
+        </div>
+    );
+}
+
+function Passos({ itens, onChange }: { itens: PassoForm[]; onChange: (itens: PassoForm[]) => void }) {
     return (
         <ListaRepetivel
             itens={itens}
-            rotulo={rotulo}
+            rotulo="passo"
             vazio="Nenhum passo incluído."
             onChange={onChange}
             criar={() => ({ chave: novaChave(), descricao: "", responsavel: "" })}
             renderizar={(passo, alterar, indice) => (
-                <div className={styles.gridStep}>
+                <>
                     <div className={styles.field}>
                         <label htmlFor={`${passo.chave}-descricao`}>Descrição</label>
-                        <input
+                        <textarea
                             id={`${passo.chave}-descricao`}
+                            className={styles.stepDescription}
+                            rows={3}
                             value={passo.descricao}
                             onChange={(event) => alterar({ descricao: event.target.value })}
                             placeholder={indice === 0 ? "Ex.: Salvar a configuração atual" : undefined}
                         />
                     </div>
-                    <div className={styles.field}>
+                    <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor={`${passo.chave}-responsavel`}>Responsável</label>
                         <input
                             id={`${passo.chave}-responsavel`}
@@ -402,7 +438,7 @@ function Passos({ itens, rotulo, onChange }: { itens: PassoForm[]; rotulo: strin
                             placeholder="Pessoa, equipe ou terceiro"
                         />
                     </div>
-                </div>
+                </>
             )}
         />
     );
@@ -418,13 +454,12 @@ export function GmudForm() {
     const origemId = gmudId ? null : searchParams.get("origem");
     const navigate = useNavigate();
     const notify = useToast();
-    const { hasRole } = useAuth();
+    const { hasRole, user } = useAuth();
     const canWrite = hasRole("Admin") || hasRole("Editor");
 
     const chaveCarga = `${gmudId ?? "nova"}|${origemId ?? ""}`;
     const [carga, setCarga] = useState<{ chave: string; resultado: Carga }>();
-    const [usuarios, setUsuarios] = useState<UsuarioResumo[]>([]);
-    const [departamentos, setDepartamentos] = useState<Department[]>([]);
+    const [usuarios, setUsuarios] = useState<UsuarioGmud[]>([]);
     const [ambientes, setAmbientes] = useState<string[]>([]);
     const [form, setForm] = useState<FormState>(VAZIO);
     const [salvo, setSalvo] = useState<string>("");
@@ -466,16 +501,14 @@ export function GmudForm() {
         const controller = new AbortController();
 
         async function carregar(): Promise<Carga> {
-            const [listaUsuarios, listaDepartamentos, listaAmbientes, detalhe, detalheOrigem] = await Promise.all([
+            const [listaUsuarios, listaAmbientes, detalhe, detalheOrigem] = await Promise.all([
                 getUsuariosGmud(controller.signal),
-                getDepartmentsForProcedure(controller.signal),
                 getAmbientesGmud(controller.signal),
                 gmudId ? getGmud(gmudId, controller.signal) : Promise.resolve(undefined),
                 origemId ? getGmud(origemId, controller.signal) : Promise.resolve(undefined),
             ]);
 
             setUsuarios(listaUsuarios);
-            setDepartamentos(listaDepartamentos);
             setAmbientes(listaAmbientes);
 
             if (detalhe) {
@@ -595,6 +628,15 @@ export function GmudForm() {
     const opcoesUsuarios = usuarios.map((usuario) => (
         <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
     ));
+    // Quem abre ou executa a GMUD não a valida (regra E02); a lista de validadores já os deixa de fora.
+    const solicitanteId = gmud?.solicitante.id ?? user?.id;
+    const executam = new Set([form.responsavelTecnicoId, ...form.executorIds]);
+    const candidatosValidadores = usuarios.filter(
+        (usuario) => usuario.gestor && usuario.id !== solicitanteId && !executam.has(usuario.id),
+    );
+    const duracoes = DURACOES.includes(Number(form.duracaoIndisponibilidadeMinutos)) || !form.duracaoIndisponibilidadeMinutos
+        ? DURACOES
+        : [Number(form.duracaoIndisponibilidadeMinutos), ...DURACOES];
 
     return (
         <div className={styles.page}>
@@ -642,7 +684,7 @@ export function GmudForm() {
                 <div className={`${styles.alert} ${styles.alertInfo} ${styles.alertSpaced}`}>
                     <p>
                         Corrige a <Link to={`/gmuds/${origem.id}`}><strong>{origem.codigo ?? "GMUD"}</strong></Link> — {origem.titulo}.
-                        Setores, ambientes, protocolos, responsável técnico e comunicação foram copiados da original; revise e descreva o novo plano.
+                        Ambientes, protocolos, equipe responsável e comunicação foram copiados da original; revise e descreva o novo plano.
                     </p>
                 </div>
             )}
@@ -650,7 +692,7 @@ export function GmudForm() {
             {editandoAprovada && (
                 <div className={`${styles.alert} ${styles.alertInfo} ${styles.alertSpaced}`}>
                     <p>
-                        Esta GMUD já está aprovada. Ao salvar, ela volta para validação e todos os setores precisam dar o De acordo de novo.
+                        Esta GMUD já está aprovada. Ao salvar, ela volta para validação e todos os validadores precisam dar o De acordo de novo.
                     </p>
                 </div>
             )}
@@ -684,8 +726,8 @@ export function GmudForm() {
                             </select>
                             <span className={styles.fieldHint}>
                                 {form.tipo === "Emergencial"
-                                    ? "Executada sem validação prévia; os setores comentam depois e um gerente aprova."
-                                    : "Os setores impactados dão De acordo antes da execução."}
+                                    ? "Executada sem validação prévia; os validadores comentam depois e um gerente aprova."
+                                    : "Os validadores dão De acordo antes da execução."}
                             </span>
                         </div>
                         <div className={styles.field}>
@@ -738,10 +780,7 @@ export function GmudForm() {
                     </fieldset>
                 </Secao>
 
-                <Secao
-                    titulo="Impacto"
-                    dica="Inclua cada setor afetado. Um Editor ou Admin vinculado ao setor dá o De acordo por ele; o solicitante e o responsável técnico não validam esta GMUD."
-                >
+                <Secao titulo="Impacto">
                     <div className={styles.grid2}>
                         <div className={styles.field}>
                             <label className={styles.check}>
@@ -754,15 +793,18 @@ export function GmudForm() {
                             </label>
                             {form.haveraIndisponibilidade && (
                                 <>
-                                    <label htmlFor="duracao">Duração estimada (minutos)</label>
-                                    <input
+                                    <label htmlFor="duracao">Duração estimada</label>
+                                    <select
                                         id="duracao"
-                                        type="number"
-                                        min={1}
-                                        inputMode="numeric"
                                         value={form.duracaoIndisponibilidadeMinutos}
                                         onChange={(event) => alterar("duracaoIndisponibilidadeMinutos", event.target.value)}
-                                    />
+                                    >
+                                        <option value="">Selecione</option>
+                                        {duracoes.map((minutos) => (
+                                            <option key={minutos} value={minutos}>{formatarDuracao(minutos)}</option>
+                                        ))}
+                                    </select>
+                                    <span className={styles.fieldHint}>Em horas, em blocos de 30 minutos.</span>
                                 </>
                             )}
                         </div>
@@ -773,7 +815,7 @@ export function GmudForm() {
                                     checked={form.impactaClientes}
                                     onChange={(event) => alterar("impactaClientes", event.target.checked)}
                                 />
-                                Impacta clientes
+                                Pode impactar clientes
                             </label>
                             {form.impactaClientes && (
                                 <>
@@ -786,62 +828,24 @@ export function GmudForm() {
                                         value={form.quantidadeClientes}
                                         onChange={(event) => alterar("quantidadeClientes", event.target.value)}
                                     />
+                                    <label htmlFor="observacaoClientes">Observação</label>
+                                    <textarea
+                                        id="observacaoClientes"
+                                        rows={2}
+                                        value={form.observacaoClientes}
+                                        onChange={(event) => alterar("observacaoClientes", event.target.value)}
+                                        placeholder="Ex.: clientes corporativos do POP Centro"
+                                    />
                                 </>
                             )}
                         </div>
                     </div>
-
-                    <span className={styles.fieldLabel}>Setores impactados</span>
-                    <ListaRepetivel
-                        itens={form.setores}
-                        rotulo="setor"
-                        vazio="Nenhum setor incluído."
-                        onChange={(setores) => alterar("setores", setores)}
-                        criar={(): SetorForm => ({ chave: novaChave(), departamentoId: "", tipoImpacto: "Degradado", descricao: "" })}
-                        renderizar={(setor, alterarSetor) => (
-                            <>
-                                <div className={styles.grid2}>
-                                    <div className={styles.field}>
-                                        <label htmlFor={`${setor.chave}-departamento`}>Setor</label>
-                                        <select
-                                            id={`${setor.chave}-departamento`}
-                                            value={setor.departamentoId}
-                                            onChange={(event) => alterarSetor({ departamentoId: event.target.value })}
-                                        >
-                                            <option value="">Selecione</option>
-                                            {departamentos.map((departamento) => (
-                                                <option key={departamento.id} value={departamento.id}>{departamento.name}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                    <div className={styles.field}>
-                                        <label htmlFor={`${setor.chave}-impacto`}>Impacto</label>
-                                        <select
-                                            id={`${setor.chave}-impacto`}
-                                            value={setor.tipoImpacto}
-                                            onChange={(event) => alterarSetor({ tipoImpacto: event.target.value as TipoImpacto })}
-                                        >
-                                            {opcoes(TIPO_IMPACTO).map((opcao) => (
-                                                <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-                                <div className={styles.field}>
-                                    <label htmlFor={`${setor.chave}-descricao`}>Como o setor é afetado</label>
-                                    <input
-                                        id={`${setor.chave}-descricao`}
-                                        value={setor.descricao}
-                                        onChange={(event) => alterarSetor({ descricao: event.target.value })}
-                                        placeholder="Ex.: Sistema de atendimento lento por até 10 minutos"
-                                    />
-                                </div>
-                            </>
-                        )}
-                    />
                 </Secao>
 
-                <Secao titulo="Responsável técnico" dica="Quem executa a mudança. Ele e os Editores ou Admins dos setores impactados registram a execução no sistema.">
+                <Secao
+                    titulo="Equipe responsável"
+                    dica="O responsável técnico e os executores operam a execução do serviço. Os validadores confirmam se estão de acordo antes da execução e comentam a execução depois de realizada a mudança."
+                >
                     <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor="responsavel">Responsável técnico</label>
                         <select id="responsavel" value={form.responsavelTecnicoId} onChange={(event) => alterar("responsavelTecnicoId", event.target.value)}>
@@ -849,37 +853,70 @@ export function GmudForm() {
                             {opcoesUsuarios}
                         </select>
                     </div>
-                </Secao>
-
-                <Secao titulo="Risco">
-                    <div className={styles.gridSideMain}>
-                        <div className={styles.field}>
-                            <label htmlFor="risco">Nível de risco</label>
-                            <select id="risco" value={form.risco} onChange={(event) => alterar("risco", event.target.value as NivelRisco)}>
-                                {opcoes(RISCO).map((opcao) => (
-                                    <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className={styles.field}>
-                            <label htmlFor="mitigacao">Mitigação</label>
-                            <textarea id="mitigacao" rows={2} value={form.mitigacao} onChange={(event) => alterar("mitigacao", event.target.value)} />
-                            <span className={styles.fieldHint}>Obrigatória para risco médio ou alto.</span>
-                        </div>
+                    <div className={styles.grid2}>
+                        <SeletorUsuarios
+                            id="executores"
+                            rotulo="Executores"
+                            dica="Todos os envolvidos diretamente na manutenção. Opcional."
+                            usuarios={usuarios.filter((usuario) => usuario.id !== form.responsavelTecnicoId)}
+                            valores={form.executorIds}
+                            onChange={(valores) => alterar("executorIds", valores)}
+                        />
+                        <SeletorUsuarios
+                            id="validadores"
+                            rotulo="Validadores"
+                            dica="Pelo menos um Editor ou Admin. Não podem ser o solicitante, o responsável técnico nem um executor."
+                            usuarios={candidatosValidadores}
+                            valores={form.validadorIds}
+                            onChange={(valores) => alterar("validadorIds", valores)}
+                        />
                     </div>
                     <div className={styles.field}>
-                        <label htmlFor="riscoNaoImplementacao">Risco da não implementação</label>
+                        <label htmlFor="recursosNecessarios">Recursos necessários para implementação</label>
                         <textarea
-                            id="riscoNaoImplementacao"
-                            rows={2}
-                            value={form.riscoNaoImplementacao}
-                            onChange={(event) => alterar("riscoNaoImplementacao", event.target.value)}
-                            placeholder="O que pode acontecer se a mudança não for feita"
+                            id="recursosNecessarios"
+                            rows={3}
+                            value={form.recursosNecessarios}
+                            onChange={(event) => alterar("recursosNecessarios", event.target.value)}
+                            placeholder="Material necessário: equipamentos, peças, ferramentas, acessos"
                         />
                     </div>
                 </Secao>
 
-                <Secao titulo="Janela" dica="Horários no seu fuso. O deadline é o limite para tudo estar de volta, inclusive após rollback.">
+                <Secao titulo="Risco">
+                    <div className={`${styles.field} ${styles.narrow}`}>
+                        <label htmlFor="risco">Nível de risco</label>
+                        <select id="risco" value={form.risco} onChange={(event) => alterar("risco", event.target.value as NivelRisco)}>
+                            {opcoes(RISCO).map((opcao) => (
+                                <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className={styles.grid2}>
+                        <div className={styles.field}>
+                            <label htmlFor="riscoExecucao">Risco da execução da mudança</label>
+                            <textarea
+                                id="riscoExecucao"
+                                rows={3}
+                                value={form.riscoExecucao}
+                                onChange={(event) => alterar("riscoExecucao", event.target.value)}
+                                placeholder="O que pode dar errado durante a mudança"
+                            />
+                        </div>
+                        <div className={styles.field}>
+                            <label htmlFor="riscoNaoImplementacao">Risco da não implementação</label>
+                            <textarea
+                                id="riscoNaoImplementacao"
+                                rows={3}
+                                value={form.riscoNaoImplementacao}
+                                onChange={(event) => alterar("riscoNaoImplementacao", event.target.value)}
+                                placeholder="O que pode acontecer se a mudança não for feita"
+                            />
+                        </div>
+                    </div>
+                </Secao>
+
+                <Secao titulo="Janela" dica="Horários no seu fuso. O deadline é o limite para tudo estar de volta ao normal.">
                     <div className={styles.grid4}>
                         <div className={styles.field}>
                             <label htmlFor="inicio">Início previsto</label>
@@ -894,24 +931,25 @@ export function GmudForm() {
                             <input id="deadline" type="datetime-local" value={form.deadline} onChange={(event) => alterar("deadline", event.target.value)} />
                         </div>
                         <div className={styles.field}>
-                            <label htmlFor="pnr">Ponto de não retorno</label>
-                            <input id="pnr" type="datetime-local" value={form.pontoNaoRetorno} onChange={(event) => alterar("pontoNaoRetorno", event.target.value)} />
+                            <label htmlFor="dataAlternativa">Data alternativa (backup)</label>
+                            <input id="dataAlternativa" type="datetime-local" value={form.dataAlternativa} onChange={(event) => alterar("dataAlternativa", event.target.value)} />
+                            <span className={styles.fieldHint}>Já agendada e comunicada, caso a mudança não ocorra no início previsto. Opcional.</span>
                         </div>
                     </div>
 
                     <label className={styles.check}>
                         <input type="checkbox" checked={form.precisaBackup} onChange={(event) => alterar("precisaBackup", event.target.checked)} />
-                        Precisa de backup antes da mudança
+                        Precisa de backup de dados antes da mudança
                     </label>
 
                     {form.precisaBackup && (
                         <div className={styles.grid2}>
                             <div className={styles.field}>
-                                <label htmlFor="backupResponsavel">Responsável pelo backup</label>
+                                <label htmlFor="backupResponsavel">Responsável pelo backup de dados</label>
                                 <input id="backupResponsavel" value={form.backupResponsavel} onChange={(event) => alterar("backupResponsavel", event.target.value)} />
                             </div>
                             <div className={styles.field}>
-                                <label htmlFor="backupEm">Backup em</label>
+                                <label htmlFor="backupEm">Backup de dados em</label>
                                 <input id="backupEm" type="datetime-local" value={form.backupEm} onChange={(event) => alterar("backupEm", event.target.value)} />
                             </div>
                         </div>
@@ -919,32 +957,10 @@ export function GmudForm() {
                 </Secao>
 
                 <Secao titulo="Plano de execução" dica="Passos na ordem em que serão executados.">
-                    <Passos itens={form.passosExecucao} rotulo="passo" onChange={(passos) => alterar("passosExecucao", passos)} />
+                    <Passos itens={form.passosExecucao} onChange={(passos) => alterar("passosExecucao", passos)} />
                 </Secao>
 
-                <Secao titulo="Rollback" dica="Obrigatório para risco médio ou alto: critério, tempo e pelo menos um passo.">
-                    <div className={styles.gridMainSide}>
-                        <div className={styles.field}>
-                            <label htmlFor="criterio">Critério de acionamento</label>
-                            <textarea id="criterio" rows={2} value={form.criterioRollback} onChange={(event) => alterar("criterioRollback", event.target.value)} />
-                        </div>
-                        <div className={styles.field}>
-                            <label htmlFor="tempoRollback">Tempo estimado (minutos)</label>
-                            <input
-                                id="tempoRollback"
-                                type="number"
-                                min={1}
-                                inputMode="numeric"
-                                value={form.tempoRollbackMinutos}
-                                onChange={(event) => alterar("tempoRollbackMinutos", event.target.value)}
-                            />
-                        </div>
-                    </div>
-                    <span className={styles.fieldLabel}>Passos de rollback</span>
-                    <Passos itens={form.passosRollback} rotulo="passo de rollback" onChange={(passos) => alterar("passosRollback", passos)} />
-                </Secao>
-
-                <Secao titulo="Comunicação" dica="Quem precisa ser avisado e quando. Se a mudança impacta clientes, inclua pelo menos uma comunicação.">
+                <Secao titulo="Comunicação" dica="Quem precisa ser avisado e quando. Se a mudança pode impactar clientes, inclua pelo menos uma comunicação.">
                     <ListaRepetivel
                         itens={form.comunicacoes}
                         rotulo="comunicação"

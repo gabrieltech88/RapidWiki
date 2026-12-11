@@ -364,9 +364,8 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("CriterioRollback")
-                        .IsRequired()
-                        .HasColumnType("longtext");
+                    b.Property<DateTime?>("DataAlternativa")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("Deadline")
                         .HasColumnType("datetime(6)");
@@ -399,11 +398,11 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
-                    b.Property<string>("Mitigacao")
+                    b.Property<string>("OQueSeraFeito")
                         .IsRequired()
                         .HasColumnType("longtext");
 
-                    b.Property<string>("OQueSeraFeito")
+                    b.Property<string>("ObservacaoClientes")
                         .IsRequired()
                         .HasColumnType("longtext");
 
@@ -413,9 +412,6 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.Property<string>("ParecerAprovacao")
                         .HasColumnType("longtext");
-
-                    b.Property<DateTime?>("PontoNaoRetorno")
-                        .HasColumnType("datetime(6)");
 
                     b.Property<bool>("PrecisaBackup")
                         .HasColumnType("tinyint(1)");
@@ -430,6 +426,10 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<int?>("QuantidadeClientes")
                         .HasColumnType("int");
 
+                    b.Property<string>("RecursosNecessarios")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<Guid?>("ResponsavelTecnicoId")
                         .HasColumnType("char(36)");
 
@@ -439,6 +439,10 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<int>("Risco")
                         .HasColumnType("int");
 
+                    b.Property<string>("RiscoExecucao")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<string>("RiscoNaoImplementacao")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -447,9 +451,6 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("char(36)");
 
                     b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("TempoRollbackMinutos")
                         .HasColumnType("int");
 
                     b.Property<int>("Tipo")
@@ -523,6 +524,27 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("GmudId");
 
                     b.ToTable("GmudComunicacoes", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudExecutor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("GmudId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("GmudId", "UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("GmudExecutores", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudHistorico", b =>
@@ -627,9 +649,6 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
-                    b.Property<int>("Tipo")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
                     b.HasIndex("ExecutadoPorId");
@@ -639,7 +658,7 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("GmudPassos", (string)null);
                 });
 
-            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudSetorImpactado", b =>
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudValidador", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
@@ -647,17 +666,7 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<DateTime?>("AvaliadoEm")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<Guid?>("AvaliadorId")
-                        .HasColumnType("char(36)");
-
                     b.Property<string>("ComentarioAvaliacao")
-                        .HasColumnType("longtext");
-
-                    b.Property<Guid>("DepartamentoId")
-                        .HasColumnType("char(36)");
-
-                    b.Property<string>("Descricao")
-                        .IsRequired()
                         .HasColumnType("longtext");
 
                     b.Property<Guid>("GmudId")
@@ -672,26 +681,20 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<int>("StatusValidacao")
                         .HasColumnType("int");
 
-                    b.Property<int>("TipoImpacto")
-                        .HasColumnType("int");
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
 
                     b.Property<DateTime?>("ValidadoEm")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<Guid?>("ValidadorId")
-                        .HasColumnType("char(36)");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("AvaliadorId");
+                    b.HasIndex("UsuarioId");
 
-                    b.HasIndex("DepartamentoId");
+                    b.HasIndex("GmudId", "UsuarioId")
+                        .IsUnique();
 
-                    b.HasIndex("GmudId");
-
-                    b.HasIndex("ValidadorId");
-
-                    b.ToTable("GmudSetoresImpactados", (string)null);
+                    b.ToTable("GmudValidadores", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>
@@ -963,6 +966,23 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("EnviadaPor");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudExecutor", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
+                        .WithMany("Executores")
+                        .HasForeignKey("GmudId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudHistorico", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
@@ -1020,35 +1040,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("ExecutadoPor");
                 });
 
-            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudSetorImpactado", b =>
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudValidador", b =>
                 {
-                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Avaliador")
-                        .WithMany()
-                        .HasForeignKey("AvaliadorId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("RapidWiki.Domain.Entities.Departamento", "Departamento")
-                        .WithMany()
-                        .HasForeignKey("DepartamentoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
-                        .WithMany("Setores")
+                        .WithMany("Validadores")
                         .HasForeignKey("GmudId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Validador")
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Usuario")
                         .WithMany()
-                        .HasForeignKey("ValidadorId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.Navigation("Avaliador");
-
-                    b.Navigation("Departamento");
-
-                    b.Navigation("Validador");
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>
@@ -1093,13 +1099,15 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.Navigation("Correcoes");
 
+                    b.Navigation("Executores");
+
                     b.Navigation("Historico");
 
                     b.Navigation("Ocorrencias");
 
                     b.Navigation("Passos");
 
-                    b.Navigation("Setores");
+                    b.Navigation("Validadores");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>

@@ -294,6 +294,17 @@
     line-height: 1.55;
 }
 
+/* Descrição do passo: cresce com o texto (onde o navegador suporta) e pode ser redimensionada. */
+.field textarea.stepDescription {
+    min-height: 84px;
+    max-height: 60vh;
+    field-sizing: content;
+}
+
+.preWrap {
+    white-space: pre-wrap;
+}
+
 .input:focus,
 .filters input:focus,
 .filters select:focus,
@@ -501,25 +512,6 @@ a.card:focus-visible {
 
 .grid4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.gridMainSide,
-.gridSideMain,
-.gridStep {
-    display: grid;
-    gap: var(--spacing-md);
-}
-
-.gridMainSide {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
-}
-
-.gridSideMain {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-}
-
-.gridStep {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 
 .narrow {
@@ -1033,9 +1025,6 @@ a.card:focus-visible {
     .grid2,
     .grid3,
     .grid4,
-    .gridMainSide,
-    .gridSideMain,
-    .gridStep,
     .checkGrid,
     .filters {
         grid-template-columns: minmax(0, 1fr);

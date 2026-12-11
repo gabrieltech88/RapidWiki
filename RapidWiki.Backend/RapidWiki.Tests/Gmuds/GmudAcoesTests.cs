@@ -13,23 +13,22 @@ public class GmudAcoesTests
         Assert.True(acoes.PodeEditar);
         Assert.True(acoes.PodeEnviar);
         Assert.True(acoes.PodeExcluir);
-        Assert.Empty(acoes.SetoresParaValidar);
+        Assert.False(acoes.PodeValidar);
     }
 
     [Fact]
-    public void Solicitante_nao_ve_validar_a_propria_gmud_mesmo_vinculado_ao_setor() =>
-        Assert.Empty(GmudAcoes.Para(Enviada(), AtorSolicitante).SetoresParaValidar);
+    public void Solicitante_nao_ve_validar_a_propria_gmud() =>
+        Assert.False(GmudAcoes.Para(Enviada(), AtorSolicitante).PodeValidar);
 
     [Fact]
-    public void Editor_ve_somente_os_setores_aos_quais_esta_vinculado()
+    public void Somente_validador_apontado_ve_validar_enquanto_a_gmud_esta_em_validacao()
     {
-        var gmud = Enviada(DadosDoisSetores());
+        var gmud = Enviada();
 
-        var acoes = GmudAcoes.Para(gmud, AtorValidadorA);
-
-        Assert.Equal(gmud.Setores.Single(s => s.DepartamentoId == DepartamentoA).Id, Assert.Single(acoes.SetoresParaValidar));
-        Assert.Empty(GmudAcoes.Para(gmud, AtorComum).SetoresParaValidar);
-        Assert.Empty(GmudAcoes.Para(Aprovada(DadosDoisSetores()), AtorValidadorA).SetoresParaValidar);
+        Assert.True(GmudAcoes.Para(gmud, AtorValidadorA).PodeValidar);
+        Assert.False(GmudAcoes.Para(gmud, AtorValidadorB).PodeValidar);
+        Assert.False(GmudAcoes.Para(gmud, AtorComum).PodeValidar);
+        Assert.False(GmudAcoes.Para(Aprovada(), AtorValidadorA).PodeValidar);
     }
 
     [Fact]
@@ -37,25 +36,25 @@ public class GmudAcoesTests
         Assert.True(GmudAcoes.Para(Aprovada(), AtorTecnico).PodeIniciarExecucao);
 
     [Fact]
-    public void Quem_responde_pelo_setor_ve_iniciar_execucao_e_quem_nao_responde_nao()
+    public void Executor_ve_iniciar_execucao_e_validador_nao()
     {
         var gmud = Aprovada();
 
-        Assert.True(GmudAcoes.Para(gmud, AtorValidadorA).PodeIniciarExecucao);
-        Assert.False(GmudAcoes.Para(gmud, AtorValidadorB).PodeIniciarExecucao);
+        Assert.True(GmudAcoes.Para(gmud, AtorExecutor).PodeIniciarExecucao);
+        Assert.False(GmudAcoes.Para(gmud, AtorValidadorA).PodeIniciarExecucao);
         Assert.False(GmudAcoes.Para(gmud, AtorComum).PodeIniciarExecucao);
     }
 
     [Fact]
-    public void Validacao_da_execucao_mostra_os_setores_para_avaliar()
+    public void Validacao_da_execucao_mostra_avaliar_ao_validador()
     {
         var gmud = EmValidacaoExecucao();
 
         var acoes = GmudAcoes.Para(gmud, AtorValidadorA);
 
-        Assert.Equal(gmud.Setores.Single().Id, Assert.Single(acoes.SetoresParaAvaliar));
+        Assert.True(acoes.PodeAvaliar);
         Assert.False(acoes.PodeEncerrarExecucao);
-        Assert.Empty(GmudAcoes.Para(gmud, AtorTecnico).SetoresParaAvaliar);
+        Assert.False(GmudAcoes.Para(gmud, AtorTecnico).PodeAvaliar);
     }
 
     [Fact]

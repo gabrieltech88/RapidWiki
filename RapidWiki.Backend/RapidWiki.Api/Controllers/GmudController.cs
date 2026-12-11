@@ -25,8 +25,8 @@ namespace RapidWiki.Api.Controllers;
 
 /// <summary>
 /// GMUD (gestão de mudanças). Criar, editar, enviar e cancelar exigem Editor ou Admin. Validação, execução,
-/// aprovação da emergencial e ocorrências ficam abertas a qualquer sessão: o domínio confere perfil, setor,
-/// marca de gerente, vínculo com a GMUD e prazos.
+/// aprovação da emergencial e ocorrências ficam abertas a qualquer sessão: o domínio confere perfil,
+/// marca de gerente, vínculo com a GMUD (validador, responsável técnico, executor) e prazos.
 /// </summary>
 [ApiController]
 [Route("app/v1/gmud")]
@@ -141,10 +141,10 @@ public class GmudController : ControllerBase
     }
 
     [Authorize]
-    [HttpPut("{id:guid}/setores/{setorId:guid}/validacao")]
-    public async Task<IActionResult> RegistrarValidacao(Guid id, Guid setorId, [FromBody] ValidacaoBody body)
+    [HttpPut("{id:guid}/validacao")]
+    public async Task<IActionResult> RegistrarValidacao(Guid id, [FromBody] ValidacaoBody body)
     {
-        await _sender.Send(new RegistrarValidacaoGmudRequest(id, setorId, body.Status, body.Observacao));
+        await _sender.Send(new RegistrarValidacaoGmudRequest(id, body.Status, body.Observacao));
         return NoContent();
     }
 
@@ -157,10 +157,10 @@ public class GmudController : ControllerBase
     }
 
     [Authorize]
-    [HttpPut("{id:guid}/setores/{setorId:guid}/avaliacao")]
-    public async Task<IActionResult> RegistrarAvaliacao(Guid id, Guid setorId, [FromBody] AvaliacaoBody body)
+    [HttpPut("{id:guid}/avaliacao")]
+    public async Task<IActionResult> RegistrarAvaliacao(Guid id, [FromBody] AvaliacaoBody body)
     {
-        await _sender.Send(new RegistrarAvaliacaoGmudRequest(id, setorId, body.Status, body.Comentario));
+        await _sender.Send(new RegistrarAvaliacaoGmudRequest(id, body.Status, body.Comentario));
         return NoContent();
     }
 

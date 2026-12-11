@@ -1,5 +1,5 @@
 // Tipos da GMUD. Os campos seguem os nomes do contrato da API (app/v1/gmud), porque o módulo inteiro
-// usa o vocabulário do processo (setor, validador, rollback) e a tradução não acrescentaria nada.
+// usa o vocabulário do processo (validador, executor, ambiente) e a tradução não acrescentaria nada.
 // Datas chegam em ISO 8601 UTC (sufixo Z) e são enviadas em ISO 8601 com fuso.
 
 export type StatusGmud =
@@ -14,7 +14,6 @@ export type StatusGmud =
 export type TipoGmud = "Normal" | "Emergencial";
 export type PrioridadeGmud = "Baixa" | "Media" | "Alta" | "Critica";
 export type NivelRisco = "Baixo" | "Medio" | "Alto";
-export type TipoImpacto = "Indisponivel" | "Degradado" | "SemImpacto";
 export type StatusPassoGmud = "Pendente" | "Feito" | "Pulado" | "Falhou";
 export type StatusValidacao = "Pendente" | "DeAcordo" | "NaoDeAcordo";
 export type StatusAvaliacao = "Pendente" | "SemRessalvas" | "ComRessalvas";
@@ -22,7 +21,7 @@ export type TipoOcorrencia = "Problema" | "ImpactoAcimaDoPrevisto" | "Outro";
 export type CanalComunicacao = "Email" | "Telefone" | "WhatsApp" | "Chamado";
 export type MomentoComunicacao = "Antes" | "Inicio" | "Fim" | "Rollback";
 export type ResultadoGmud = "Sucesso" | "SucessoComRessalvas" | "Revertida";
-export type PapelGmud = "Solicitante" | "Gerente" | "ResponsavelTecnico" | "Validador";
+export type PapelGmud = "Solicitante" | "Gerente" | "ResponsavelTecnico" | "Executor" | "Validador";
 export type SituacaoRegra = "Ok" | "Erro" | "Alerta" | "NaoAplicavel";
 
 export type AcaoGmud =
@@ -42,6 +41,11 @@ export type AcaoGmud =
 export interface UsuarioResumo {
     id: string;
     nome: string;
+}
+
+/** Usuário ativo para os seletores do formulário. `gestor`: Editor ou Admin, pode ser validador. */
+export interface UsuarioGmud extends UsuarioResumo {
+    gestor: boolean;
 }
 
 export interface DepartamentoResumo {
@@ -72,7 +76,7 @@ export interface GmudListItem {
     aprovacaoPendente: boolean;
     solicitante: UsuarioResumo;
     responsavelTecnico: UsuarioResumo | null;
-    setores: DepartamentoResumo[];
+    ambientesAfetados: string[];
     quantidadeOcorrencias: number;
     atualizadoEm: string;
 }
@@ -90,21 +94,17 @@ export interface GmudFiltros {
     search?: string;
     status?: StatusGmud;
     tipo?: TipoGmud;
-    departamentoId?: string;
+    ambiente?: string;
     de?: string;
     ate?: string;
 }
 
-export interface GmudSetor {
+export interface GmudValidador {
     id: string;
-    departamento: DepartamentoResumo;
-    tipoImpacto: TipoImpacto;
-    descricao: string;
-    validador: UsuarioResumo | null;
+    usuario: UsuarioResumo;
     statusValidacao: StatusValidacao;
     observacaoValidacao: string | null;
     validadoEm: string | null;
-    avaliador: UsuarioResumo | null;
     statusAvaliacao: StatusAvaliacao;
     comentarioAvaliacao: string | null;
     avaliadoEm: string | null;
@@ -164,13 +164,13 @@ export interface GmudAcoes {
     podeExcluir: boolean;
     podeEnviar: boolean;
     podeCancelar: boolean;
-    setoresParaValidar: string[];
+    podeValidar: boolean;
     podeAprovarEmergencial: boolean;
     podeIniciarExecucao: boolean;
     podeRegistrarPassos: boolean;
     podeRegistrarComunicacoes: boolean;
     podeEncerrarExecucao: boolean;
-    setoresParaAvaliar: string[];
+    podeAvaliar: boolean;
     podeRegistrarOcorrencia: boolean;
     podeCriarCorrecao: boolean;
 }
@@ -185,25 +185,26 @@ export interface GmudDetalhe {
     solicitante: UsuarioResumo;
     oQueSeraFeito: string;
     justificativa: string;
-    riscoNaoImplementacao: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;
     impactaClientes: boolean;
     quantidadeClientes: number | null;
+    observacaoClientes: string;
     risco: NivelRisco;
-    mitigacao: string;
+    riscoExecucao: string;
+    riscoNaoImplementacao: string;
     inicioPrevisto: string | null;
     fimPrevisto: string | null;
     deadline: string | null;
-    pontoNaoRetorno: string | null;
+    dataAlternativa: string | null;
     precisaBackup: boolean;
     backupResponsavel: string;
     backupEm: string | null;
-    criterioRollback: string;
-    tempoRollbackMinutos: number | null;
     responsavelTecnico: UsuarioResumo | null;
+    executores: UsuarioResumo[];
+    recursosNecessarios: string;
     aprovador: UsuarioResumo | null;
     aprovadoEm: string | null;
     parecerAprovacao: string | null;
@@ -218,9 +219,8 @@ export interface GmudDetalhe {
     correcoes: GmudReferencia[];
     criadoEm: string;
     atualizadoEm: string;
-    setores: GmudSetor[];
+    validadores: GmudValidador[];
     passosExecucao: GmudPasso[];
-    passosRollback: GmudPasso[];
     comunicacoes: GmudComunicacao[];
     historico: GmudHistorico[];
     ocorrencias: GmudOcorrencia[];
@@ -229,12 +229,6 @@ export interface GmudDetalhe {
     regrasEncerramento: GmudRegra[];
     regrasConclusao: GmudRegra[];
     acoes: GmudAcoes;
-}
-
-export interface DadosSetorImpactado {
-    departamentoId: string;
-    tipoImpacto: TipoImpacto;
-    descricao: string;
 }
 
 export interface DadosPasso {
@@ -256,27 +250,27 @@ export interface GmudFormulario {
     prioridade: PrioridadeGmud;
     oQueSeraFeito: string;
     justificativa: string;
-    riscoNaoImplementacao: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;
     impactaClientes: boolean;
     quantidadeClientes: number | null;
+    observacaoClientes: string;
     risco: NivelRisco;
-    mitigacao: string;
+    riscoExecucao: string;
+    riscoNaoImplementacao: string;
     inicioPrevisto: string | null;
     fimPrevisto: string | null;
     deadline: string | null;
-    pontoNaoRetorno: string | null;
+    dataAlternativa: string | null;
     precisaBackup: boolean;
     backupResponsavel: string;
     backupEm: string | null;
-    criterioRollback: string;
-    tempoRollbackMinutos: number | null;
     responsavelTecnicoId: string | null;
-    setores: DadosSetorImpactado[];
+    executorIds: string[];
+    validadorIds: string[];
+    recursosNecessarios: string;
     passosExecucao: DadosPasso[];
-    passosRollback: DadosPasso[];
     comunicacoes: DadosComunicacao[];
 }

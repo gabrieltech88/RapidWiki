@@ -14,6 +14,11 @@ public class Gmud
     public const int ProtocoloTamanhoMaximo = 50;
 
     /// <summary>
+    /// A duração da indisponibilidade é estimada em blocos de 30 minutos.
+    /// </summary>
+    public const int BlocoIndisponibilidadeMinutos = 30;
+
+    /// <summary>
     /// Dias corridos após a conclusão em que ainda é possível registrar ocorrências.
     /// Depois disso a GMUD está encerrada definitivamente.
     /// </summary>
@@ -31,7 +36,6 @@ public class Gmud
 
     public string OQueSeraFeito { get; private set; } = string.Empty;
     public string Justificativa { get; private set; } = string.Empty;
-    public string RiscoNaoImplementacao { get; private set; } = string.Empty;
 
     /// <summary>
     /// Protocolos do IXC (ERP) relacionados à mudança.
@@ -45,29 +49,48 @@ public class Gmud
 
     public bool HaveraIndisponibilidade { get; private set; }
     public int? DuracaoIndisponibilidadeMinutos { get; private set; }
+
+    /// <summary>
+    /// A mudança pode impactar clientes. Exige a quantidade estimada; a observação é opcional.
+    /// </summary>
     public bool ImpactaClientes { get; private set; }
     public int? QuantidadeClientes { get; private set; }
+    public string ObservacaoClientes { get; private set; } = string.Empty;
 
     public NivelRisco Risco { get; private set; }
-    public string Mitigacao { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Risco que se corre durante a mudança.
+    /// </summary>
+    public string RiscoExecucao { get; private set; } = string.Empty;
+    public string RiscoNaoImplementacao { get; private set; } = string.Empty;
 
     public DateTime? InicioPrevisto { get; private set; }
     public DateTime? FimPrevisto { get; private set; }
     public DateTime? Deadline { get; private set; }
-    public DateTime? PontoNaoRetorno { get; private set; }
 
+    /// <summary>
+    /// Data alternativa (backup), já agendada e comunicada, para o caso de a mudança não ocorrer no início previsto.
+    /// </summary>
+    public DateTime? DataAlternativa { get; private set; }
+
+    /// <summary>
+    /// Backup de dados feito antes da mudança.
+    /// </summary>
     public bool PrecisaBackup { get; private set; }
     public string BackupResponsavel { get; private set; } = string.Empty;
     public DateTime? BackupEm { get; private set; }
-
-    public string CriterioRollback { get; private set; } = string.Empty;
-    public int? TempoRollbackMinutos { get; private set; }
 
     public Guid? ResponsavelTecnicoId { get; private set; }
     public Usuario? ResponsavelTecnico { get; private set; }
 
     /// <summary>
-    /// Gerente que aprovou a GMUD emergencial. A GMUD normal é aprovada pelos setores e não tem aprovador.
+    /// Material necessário para implementar a mudança.
+    /// </summary>
+    public string RecursosNecessarios { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gerente que aprovou a GMUD emergencial. A GMUD normal é aprovada pelos validadores e não tem aprovador.
     /// </summary>
     public Guid? AprovadorId { get; private set; }
     public Usuario? Aprovador { get; private set; }
@@ -89,18 +112,15 @@ public class Gmud
     public DateTime CriadoEm { get; private set; }
     public DateTime AtualizadoEm { get; private set; }
 
-    public ICollection<GmudSetorImpactado> Setores { get; private set; } = [];
+    public ICollection<GmudExecutor> Executores { get; private set; } = [];
+    public ICollection<GmudValidador> Validadores { get; private set; } = [];
     public ICollection<GmudPasso> Passos { get; private set; } = [];
     public ICollection<GmudComunicacao> Comunicacoes { get; private set; } = [];
     public ICollection<GmudHistorico> Historico { get; private set; } = [];
     public ICollection<GmudOcorrencia> Ocorrencias { get; private set; } = [];
     public ICollection<Gmud> Correcoes { get; private set; } = [];
 
-    public IEnumerable<GmudPasso> PassosExecucao =>
-        Passos.Where(p => p.Tipo == TipoPassoGmud.Execucao).OrderBy(p => p.Ordem);
-
-    public IEnumerable<GmudPasso> PassosRollback =>
-        Passos.Where(p => p.Tipo == TipoPassoGmud.Rollback).OrderBy(p => p.Ordem);
+    public IEnumerable<GmudPasso> PassosExecucao => Passos.OrderBy(p => p.Ordem);
 
     /// <summary>
     /// GMUD emergencial executada que ainda aguarda a aprovação posterior de um gerente.
@@ -145,28 +165,28 @@ public class Gmud
         usuarioId == SolicitanteId && Status == StatusGmud.Rascunho && Codigo is null;
 
     /// <summary>
-    /// Responsável técnico ou quem responde por um dos setores impactados (Editor ou Admin vinculado ao setor).
-    /// O responsável técnico costuma estar em campo, então esses usuários também operam a execução no sistema:
-    /// iniciar, registrar passos e encerrar. O histórico guarda o papel de quem agiu.
+    /// Responsável técnico ou executor: operam a execução no sistema (iniciar, registrar passos e encerrar).
+    /// O histórico guarda o papel de quem agiu.
     /// </summary>
     public bool PodeOperarExecucao(AtorGmud ator) =>
-        ator.Id == ResponsavelTecnicoId || Setores.Any(s => ator.RespondePeloSetor(s.DepartamentoId));
+        ator.Id == ResponsavelTecnicoId || Executores.Any(e => e.UsuarioId == ator.Id);
 
     /// <summary>
-    /// Valida o plano e avalia a execução pelo setor: Editor ou Admin vinculado ao setor,
-    /// desde que não seja o solicitante nem o responsável técnico da GMUD.
+    /// Validador apontado na GMUD, com perfil Editor ou Admin, que não seja o solicitante, o responsável técnico
+    /// nem um executor. A regra E02 impede apontar esses usuários; a conferência aqui cobre mudanças de perfil.
     /// </summary>
-    public bool PodeValidarSetor(AtorGmud ator, GmudSetorImpactado setor) =>
-        ator.RespondePeloSetor(setor.DepartamentoId)
+    public bool PodeValidar(AtorGmud ator) =>
+        ator.PerfilGestor
+        && Validadores.Any(v => v.UsuarioId == ator.Id)
         && ator.Id != SolicitanteId
-        && ator.Id != ResponsavelTecnicoId;
+        && !PodeOperarExecucao(ator);
 
     public bool PodeAprovarEmergencial(AtorGmud ator) =>
         ator.Gerente && AprovacaoPendente && ator.Id != SolicitanteId;
 
     /// <summary>
     /// Atualiza os dados. Em uma GMUD aprovada, a alteração exige as regras de envio e devolve a GMUD
-    /// para a validação dos setores.
+    /// para a validação.
     /// </summary>
     public void Atualizar(Guid usuarioId, DadosGmud dados)
     {
@@ -190,11 +210,11 @@ public class Gmud
 
         LimparValidacoes();
         MudarStatus(usuarioId, PapelGmud.Solicitante, StatusGmud.EmValidacao, AcaoGmud.AlteradaAposAprovacao,
-            "Alterada após a aprovação; os setores precisam validar de novo.");
+            "Alterada após a aprovação; os validadores precisam validar de novo.");
     }
 
     /// <summary>
-    /// Envia uma GMUD normal para a validação dos setores. O código só é atribuído no primeiro envio.
+    /// Envia uma GMUD normal para a validação. O código só é atribuído no primeiro envio.
     /// </summary>
     public void Enviar(Guid usuarioId, string proximoCodigo)
     {
@@ -213,12 +233,12 @@ public class Gmud
     }
 
     /// <summary>
-    /// O setor registra se está De acordo com o plano. Quando todos estão De acordo, a GMUD fica aprovada.
+    /// O validador registra se está De acordo com o plano. Quando todos estão De acordo, a GMUD fica aprovada.
     /// Não de acordo devolve a GMUD ao solicitante e zera as validações, porque o plano vai mudar.
     /// </summary>
-    public void RegistrarValidacao(AtorGmud ator, Guid setorId, StatusValidacao status, string? observacao)
+    public void RegistrarValidacao(AtorGmud ator, StatusValidacao status, string? observacao)
     {
-        var setor = SetorParaValidar(ator, setorId, "a validação");
+        var validador = ValidadorDo(ator, "a validação");
 
         if (Status != StatusGmud.EmValidacao)
         {
@@ -238,24 +258,23 @@ public class Gmud
             throw new GmudOperacaoInvalidaException("Explique por que não está de acordo.");
         }
 
-        setor.RegistrarValidacao(ator.Id, status, texto.Length == 0 ? null : texto);
+        validador.RegistrarValidacao(status, texto.Length == 0 ? null : texto);
 
         var posicao = status == StatusValidacao.DeAcordo ? "De acordo" : "Não de acordo";
         RegistrarHistorico(ator.Id, PapelGmud.Validador, AcaoGmud.ValidacaoRegistrada, Status,
-            ComSetor(setor, texto.Length == 0 ? posicao : $"{posicao}: {texto}"));
+            texto.Length == 0 ? posicao : $"{posicao}: {texto}");
         AtualizadoEm = DateTime.UtcNow;
 
         if (status == StatusValidacao.NaoDeAcordo)
         {
             LimparValidacoes();
-            MudarStatus(ator.Id, PapelGmud.Validador, StatusGmud.Rascunho, AcaoGmud.Devolvida,
-                ComSetor(setor, $"Não de acordo: {texto}"));
+            MudarStatus(ator.Id, PapelGmud.Validador, StatusGmud.Rascunho, AcaoGmud.Devolvida, $"Não de acordo: {texto}");
             return;
         }
 
-        if (Setores.All(s => s.StatusValidacao == StatusValidacao.DeAcordo))
+        if (Validadores.All(v => v.StatusValidacao == StatusValidacao.DeAcordo))
         {
-            MudarStatus(ator.Id, PapelGmud.Validador, StatusGmud.Aprovada, AcaoGmud.Aprovada, "Todos os setores De acordo.");
+            MudarStatus(ator.Id, PapelGmud.Validador, StatusGmud.Aprovada, AcaoGmud.Aprovada, "Todos os validadores De acordo.");
         }
     }
 
@@ -275,13 +294,13 @@ public class Gmud
     }
 
     /// <summary>
-    /// Inicia a janela. A normal precisa estar aprovada pelos setores. A emergencial sai do rascunho,
+    /// Inicia a janela. A normal precisa estar aprovada pelos validadores. A emergencial sai do rascunho,
     /// passa pelas regras de envio e recebe o código.
     /// </summary>
     public void IniciarExecucao(AtorGmud ator, string proximoCodigo)
     {
         ExigirUsuario(PodeOperarExecucao(ator),
-            "Somente o responsável técnico ou quem responde por um setor impactado pode iniciar a execução.");
+            "Somente o responsável técnico ou um executor pode iniciar a execução.");
 
         if (Tipo == TipoGmud.Normal)
         {
@@ -301,7 +320,7 @@ public class Gmud
     public void RegistrarStatusPasso(AtorGmud ator, Guid passoId, StatusPassoGmud status)
     {
         ExigirUsuario(PodeOperarExecucao(ator),
-            "Somente o responsável técnico ou quem responde por um setor impactado registra o status dos passos.");
+            "Somente o responsável técnico ou um executor registra o status dos passos.");
         ExigirStatus("registrar o status de um passo", StatusGmud.EmExecucao);
 
         var passo = Passos.FirstOrDefault(p => p.Id == passoId)
@@ -314,7 +333,7 @@ public class Gmud
     public void RegistrarEnvioComunicacao(AtorGmud ator, Guid comunicacaoId, bool enviada)
     {
         ExigirUsuario(ator.Id == SolicitanteId || PodeOperarExecucao(ator),
-            "Somente o solicitante, o responsável técnico ou quem responde por um setor impactado registram as comunicações.");
+            "Somente o solicitante, o responsável técnico ou um executor registram as comunicações.");
         ExigirStatus("registrar uma comunicação", StatusGmud.Aprovada, StatusGmud.EmExecucao, StatusGmud.ValidacaoExecucao);
 
         var comunicacao = Comunicacoes.FirstOrDefault(c => c.Id == comunicacaoId)
@@ -325,12 +344,12 @@ public class Gmud
     }
 
     /// <summary>
-    /// Encerra a janela com fim real, resultado e observações. A GMUD segue para a validação da execução pelos setores.
+    /// Encerra a janela com fim real, resultado e observações. A GMUD segue para a validação da execução.
     /// </summary>
     public void EncerrarExecucao(AtorGmud ator, DateTime? fimReal, ResultadoGmud? resultado, string? observacoes)
     {
         ExigirUsuario(PodeOperarExecucao(ator),
-            "Somente o responsável técnico ou quem responde por um setor impactado pode encerrar a execução.");
+            "Somente o responsável técnico ou um executor pode encerrar a execução.");
         ExigirStatus("encerrar a execução", StatusGmud.EmExecucao);
 
         FimReal = ParaUtc(fimReal);
@@ -343,12 +362,12 @@ public class Gmud
     }
 
     /// <summary>
-    /// O setor comenta a execução, com ou sem ressalvas. Quando todos os setores comentaram
+    /// O validador comenta a execução, com ou sem ressalvas. Quando todos os validadores comentaram
     /// (e, na emergencial, um gerente aprovou), a GMUD é concluída.
     /// </summary>
-    public void RegistrarAvaliacao(AtorGmud ator, Guid setorId, StatusAvaliacao status, string? comentario)
+    public void RegistrarAvaliacao(AtorGmud ator, StatusAvaliacao status, string? comentario)
     {
-        var setor = SetorParaValidar(ator, setorId, "a avaliação da execução");
+        var validador = ValidadorDo(ator, "a avaliação da execução");
 
         if (Status != StatusGmud.ValidacaoExecucao)
         {
@@ -365,14 +384,13 @@ public class Gmud
 
         if (texto.Length == 0)
         {
-            throw new GmudOperacaoInvalidaException("Comente como a execução afetou o setor.");
+            throw new GmudOperacaoInvalidaException("Comente como foi a execução.");
         }
 
-        setor.RegistrarAvaliacao(ator.Id, status, texto);
+        validador.RegistrarAvaliacao(status, texto);
 
         var posicao = status == StatusAvaliacao.SemRessalvas ? "Sem ressalvas" : "Com ressalvas";
-        RegistrarHistorico(ator.Id, PapelGmud.Validador, AcaoGmud.AvaliacaoRegistrada, Status,
-            ComSetor(setor, $"{posicao}: {texto}"));
+        RegistrarHistorico(ator.Id, PapelGmud.Validador, AcaoGmud.AvaliacaoRegistrada, Status, $"{posicao}: {texto}");
         AtualizadoEm = DateTime.UtcNow;
 
         ConcluirSePronta(ator.Id, PapelGmud.Validador);
@@ -387,7 +405,7 @@ public class Gmud
 
         if (Tipo != TipoGmud.Emergencial)
         {
-            throw new GmudOperacaoInvalidaException("A GMUD normal é aprovada pelos setores impactados.");
+            throw new GmudOperacaoInvalidaException("A GMUD normal é aprovada pelos validadores.");
         }
 
         if (!AprovacaoPendente)
@@ -461,7 +479,6 @@ public class Gmud
         Prioridade = dados.Prioridade;
         OQueSeraFeito = Normalizar(dados.OQueSeraFeito);
         Justificativa = Normalizar(dados.Justificativa);
-        RiscoNaoImplementacao = Normalizar(dados.RiscoNaoImplementacao);
         ProtocolosIxc = NormalizarProtocolos(dados.ProtocolosIxc);
         AmbientesAfetados = NormalizarAmbientes(dados.AmbientesAfetados);
 
@@ -469,36 +486,45 @@ public class Gmud
         DuracaoIndisponibilidadeMinutos = dados.HaveraIndisponibilidade ? dados.DuracaoIndisponibilidadeMinutos : null;
         ImpactaClientes = dados.ImpactaClientes;
         QuantidadeClientes = dados.ImpactaClientes ? dados.QuantidadeClientes : null;
+        ObservacaoClientes = dados.ImpactaClientes ? Normalizar(dados.ObservacaoClientes) : string.Empty;
 
         Risco = dados.Risco;
-        Mitigacao = Normalizar(dados.Mitigacao);
+        RiscoExecucao = Normalizar(dados.RiscoExecucao);
+        RiscoNaoImplementacao = Normalizar(dados.RiscoNaoImplementacao);
 
         InicioPrevisto = ParaUtc(dados.InicioPrevisto);
         FimPrevisto = ParaUtc(dados.FimPrevisto);
         Deadline = ParaUtc(dados.Deadline);
-        PontoNaoRetorno = ParaUtc(dados.PontoNaoRetorno);
+        DataAlternativa = ParaUtc(dados.DataAlternativa);
 
         PrecisaBackup = dados.PrecisaBackup;
         BackupResponsavel = dados.PrecisaBackup ? TextoCurto(dados.BackupResponsavel, "responsável pelo backup") : string.Empty;
         BackupEm = dados.PrecisaBackup ? ParaUtc(dados.BackupEm) : null;
 
-        CriterioRollback = Normalizar(dados.CriterioRollback);
-        TempoRollbackMinutos = dados.TempoRollbackMinutos;
-
         ResponsavelTecnicoId = dados.ResponsavelTecnicoId;
+        RecursosNecessarios = Normalizar(dados.RecursosNecessarios);
 
-        Setores.Clear();
-        foreach (var setor in dados.Setores)
+        Executores.Clear();
+        foreach (var usuarioId in (dados.ExecutorIds ?? []).Distinct())
         {
-            Setores.Add(new GmudSetorImpactado(
-                setor.DepartamentoId,
-                setor.TipoImpacto,
-                Normalizar(setor.Descricao)));
+            Executores.Add(new GmudExecutor(usuarioId));
+        }
+
+        Validadores.Clear();
+        foreach (var usuarioId in (dados.ValidadorIds ?? []).Distinct())
+        {
+            Validadores.Add(new GmudValidador(usuarioId));
         }
 
         Passos.Clear();
-        AdicionarPassos(TipoPassoGmud.Execucao, dados.PassosExecucao);
-        AdicionarPassos(TipoPassoGmud.Rollback, dados.PassosRollback);
+        var ordemPasso = 1;
+        foreach (var passo in dados.PassosExecucao)
+        {
+            Passos.Add(new GmudPasso(
+                ordemPasso++,
+                Normalizar(passo.Descricao),
+                TextoCurto(passo.Responsavel, "responsável do passo")));
+        }
 
         Comunicacoes.Clear();
         var ordem = 1;
@@ -513,19 +539,6 @@ public class Gmud
         }
 
         AtualizadoEm = DateTime.UtcNow;
-    }
-
-    private void AdicionarPassos(TipoPassoGmud tipo, IEnumerable<DadosPasso> passos)
-    {
-        var ordem = 1;
-        foreach (var passo in passos)
-        {
-            Passos.Add(new GmudPasso(
-                tipo,
-                ordem++,
-                Normalizar(passo.Descricao),
-                TextoCurto(passo.Responsavel, "responsável do passo")));
-        }
     }
 
     private void AtribuirCodigo(string proximoCodigo)
@@ -543,32 +556,28 @@ public class Gmud
         Codigo = proximoCodigo;
     }
 
-    private GmudSetorImpactado SetorParaValidar(AtorGmud ator, Guid setorId, string registro)
+    private GmudValidador ValidadorDo(AtorGmud ator, string registro)
     {
-        var setor = Setores.FirstOrDefault(s => s.Id == setorId)
-            ?? throw new GmudOperacaoInvalidaException("Setor não encontrado nesta GMUD.");
-
         if (ator.Id == SolicitanteId)
         {
             throw new UnauthorizedAccessException($"O solicitante não registra {registro} da própria GMUD.");
         }
 
-        if (ator.Id == ResponsavelTecnicoId)
+        if (PodeOperarExecucao(ator))
         {
-            throw new UnauthorizedAccessException($"O responsável técnico não registra {registro} da GMUD que executa.");
+            throw new UnauthorizedAccessException($"Quem executa a GMUD não registra {registro}.");
         }
 
-        ExigirUsuario(PodeValidarSetor(ator, setor),
-            $"Somente Editor ou Admin vinculado ao setor registra {registro}.");
+        ExigirUsuario(PodeValidar(ator), $"Somente os validadores apontados na GMUD, com perfil Editor ou Admin, registram {registro}.");
 
-        return setor;
+        return Validadores.First(v => v.UsuarioId == ator.Id);
     }
 
     private void LimparValidacoes()
     {
-        foreach (var setor in Setores)
+        foreach (var validador in Validadores)
         {
-            setor.LimparValidacao();
+            validador.LimparValidacao();
         }
     }
 
@@ -580,14 +589,11 @@ public class Gmud
         }
 
         ConcluidaEm = DateTime.UtcNow;
-        MudarStatus(usuarioId, papel, StatusGmud.Concluida, AcaoGmud.Concluida, "Todos os setores comentaram a execução.");
+        MudarStatus(usuarioId, papel, StatusGmud.Concluida, AcaoGmud.Concluida, "Todos os validadores comentaram a execução.");
     }
 
-    private static string ComSetor(GmudSetorImpactado setor, string texto) =>
-        setor.Departamento is null ? texto : $"{setor.Departamento.Nome}: {texto}";
-
     private PapelGmud PapelExecucao(Guid usuarioId) =>
-        usuarioId == ResponsavelTecnicoId ? PapelGmud.ResponsavelTecnico : PapelGmud.Validador;
+        usuarioId == ResponsavelTecnicoId ? PapelGmud.ResponsavelTecnico : PapelGmud.Executor;
 
     private void MudarStatus(Guid usuarioId, PapelGmud papel, StatusGmud novoStatus, AcaoGmud acao, string? comentario)
     {

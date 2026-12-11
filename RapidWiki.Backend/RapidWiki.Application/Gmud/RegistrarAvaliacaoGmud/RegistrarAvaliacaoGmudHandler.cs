@@ -5,7 +5,7 @@ using RapidWiki.Application.Interfaces;
 namespace RapidWiki.Application.RegistrarAvaliacaoGmud;
 
 /// <summary>
-/// Registra o comentário do setor sobre a execução. O último comentário conclui a GMUD.
+/// Registra o comentário do validador sobre a execução. O último comentário conclui a GMUD.
 /// </summary>
 public class RegistrarAvaliacaoGmudHandler : IRequestHandler<RegistrarAvaliacaoGmudRequest, Guid>
 {
@@ -31,7 +31,7 @@ public class RegistrarAvaliacaoGmudHandler : IRequestHandler<RegistrarAvaliacaoG
         var gmud = await GmudSuporte.CarregarAsync(_gmudRepository, request.Id, cancellationToken);
         var ator = await GmudSuporte.AtorAsync(_currentUser, _usuarioRepository);
 
-        gmud.RegistrarAvaliacao(ator, request.SetorId, request.Status, request.Comentario);
+        gmud.RegistrarAvaliacao(ator, request.Status, request.Comentario);
 
         await _unitOfWork.SaveChangesAsync();
 

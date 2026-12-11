@@ -19,69 +19,60 @@ public class GmudRegrasEnvioTests
         Assert.Equal(SituacaoRegra.Ok, GmudRegras.E01CamposObrigatorios(Nova()).Situacao);
 
     [Fact]
-    public void E01_erro_sem_justificativa_risco_da_nao_implementacao_e_ambiente()
+    public void E01_erro_sem_justificativa_riscos_e_ambiente()
     {
         var regra = GmudRegras.E01CamposObrigatorios(Nova(DadosValidos() with
         {
             Justificativa = " ",
+            RiscoExecucao = null,
             RiscoNaoImplementacao = "",
             AmbientesAfetados = []
         }));
 
         Assert.Equal(SituacaoRegra.Erro, regra.Situacao);
         Assert.Contains("justificativa", regra.Mensagem);
+        Assert.Contains("risco da execução", regra.Mensagem);
         Assert.Contains("risco da não implementação", regra.Mensagem);
         Assert.Contains("ambiente afetado", regra.Mensagem);
+    }
+
+    [Fact]
+    public void Recursos_necessarios_sao_opcionais_e_guardados_sem_espacos_nas_pontas()
+    {
+        Assert.All(GmudRegras.Envio(Nova(DadosValidos() with { RecursosNecessarios = null })), r => Assert.False(r.Bloqueia));
+        Assert.Equal("Roteador reserva", Nova(DadosValidos() with { RecursosNecessarios = "  Roteador reserva " }).RecursosNecessarios);
     }
 
     [Fact]
     public void E01_protocolo_ixc_e_opcional() =>
         Assert.Equal(SituacaoRegra.Ok, GmudRegras.E01CamposObrigatorios(Nova(DadosValidos() with { ProtocolosIxc = [] })).Situacao);
 
-    [Fact]
-    public void E02_ok_com_setores_distintos_e_descritos()
-    {
-        var dados = DadosValidos() with
-        {
-            Setores =
-            [
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema"),
-                new DadosSetorImpactado(DepartamentoB, TipoImpacto.SemImpacto, null)
-            ]
-        };
 
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E02SetoresImpactados(Nova(dados)).Situacao);
+
+
+
+    [Fact]
+    public void E02_ok_com_validador_que_nao_executa() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E02Validadores(Nova()).Situacao);
+
+    [Fact]
+    public void E02_erro_sem_validadores() =>
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E02Validadores(Nova(DadosValidos() with { ValidadorIds = [] })).Situacao);
+
+    [Fact]
+    public void E02_erro_validador_solicitante_responsavel_tecnico_ou_executor()
+    {
+        var regra = GmudRegras.E02Validadores(Nova(DadosValidos() with { ValidadorIds = [Solicitante, ResponsavelTecnico, Executor] }));
+
+        Assert.Equal(SituacaoRegra.Erro, regra.Situacao);
+        Assert.Contains("solicitante", regra.Mensagem);
+        Assert.Contains("responsável técnico", regra.Mensagem);
+        Assert.Contains("executor", regra.Mensagem);
     }
 
     [Fact]
-    public void E02_erro_sem_setores() =>
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E02SetoresImpactados(Nova(DadosValidos() with { Setores = [] })).Situacao);
-
-    [Fact]
-    public void E02_erro_com_setor_repetido()
-    {
-        var dados = DadosValidos() with
-        {
-            Setores =
-            [
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Indisponivel, "Sem sistema"),
-                new DadosSetorImpactado(DepartamentoA, TipoImpacto.Degradado, "Lentidão")
-            ]
-        };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E02SetoresImpactados(Nova(dados)).Situacao);
-    }
-
-    [Fact]
-    public void E02_erro_com_setor_degradado_sem_descricao()
-    {
-        var dados = DadosValidos() with
-        {
-            Setores = [new DadosSetorImpactado(DepartamentoA, TipoImpacto.Degradado, " ")]
-        };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E02SetoresImpactados(Nova(dados)).Situacao);
-    }
+    public void Validador_repetido_e_guardado_uma_vez() =>
+        Assert.Single(Nova(DadosValidos() with { ValidadorIds = [ValidadorA, ValidadorA] }).Validadores);
 
     [Fact]
     public void E03_nao_aplicavel_sem_indisponibilidade_nem_clientes()
@@ -112,6 +103,15 @@ public class GmudRegrasEnvioTests
     }
 
     [Fact]
+    public void E03_erro_duracao_fora_dos_blocos_de_30_minutos()
+    {
+        var dados = DadosValidos() with { DuracaoIndisponibilidadeMinutos = 45 };
+
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E03IndisponibilidadeEClientes(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E03IndisponibilidadeEClientes(Nova(dados with { DuracaoIndisponibilidadeMinutos = 90 })).Situacao);
+    }
+
+    [Fact]
     public void E04_ok_com_janela_coerente() =>
         Assert.Equal(SituacaoRegra.Ok, GmudRegras.E04Janela(Nova()).Situacao);
 
@@ -136,153 +136,110 @@ public class GmudRegrasEnvioTests
     }
 
     [Fact]
-    public void E05_ok_com_ponto_de_nao_retorno_e_rollback_cabendo_no_deadline() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E05PontoDeNaoRetorno(Nova()).Situacao);
+    public void E04_data_alternativa_e_opcional() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E04Janela(Nova(DadosValidos() with { DataAlternativa = null })).Situacao);
 
     [Fact]
-    public void E05_nao_aplicavel_sem_ponto_de_nao_retorno_e_risco_medio()
+    public void E04_erro_data_alternativa_antes_do_inicio()
     {
-        var dados = DadosValidos() with { PontoNaoRetorno = null };
+        var dados = DadosValidos() with { DataAlternativa = Inicio.AddDays(-1) };
 
-        Assert.Equal(SituacaoRegra.NaoAplicavel, GmudRegras.E05PontoDeNaoRetorno(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E04Janela(Nova(dados)).Situacao);
     }
 
-    [Fact]
-    public void E05_erro_risco_alto_sem_ponto_de_nao_retorno()
-    {
-        var dados = DadosValidos() with { Risco = NivelRisco.Alto, PontoNaoRetorno = null };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E05PontoDeNaoRetorno(Nova(dados)).Situacao);
-    }
+
+
+
 
     [Fact]
-    public void E05_erro_rollback_nao_cabe_ate_o_deadline()
-    {
-        var dados = DadosValidos() with { PontoNaoRetorno = Inicio.AddHours(3.75), TempoRollbackMinutos = 30 };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E05PontoDeNaoRetorno(Nova(dados)).Situacao);
-    }
-
-    [Fact]
-    public void E05_erro_ponto_de_nao_retorno_antes_do_inicio()
-    {
-        var dados = DadosValidos() with { PontoNaoRetorno = Inicio.AddMinutes(-1) };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E05PontoDeNaoRetorno(Nova(dados)).Situacao);
-    }
-
-    [Fact]
-    public void E06_nao_aplicavel_sem_backup()
+    public void E05_nao_aplicavel_sem_backup()
     {
         var dados = DadosValidos() with { PrecisaBackup = false };
 
-        Assert.Equal(SituacaoRegra.NaoAplicavel, GmudRegras.E06Backup(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.NaoAplicavel, GmudRegras.E05Backup(Nova(dados)).Situacao);
     }
 
     [Fact]
-    public void E06_ok_com_backup_antes_do_inicio() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E06Backup(Nova()).Situacao);
+    public void E05_ok_com_backup_antes_do_inicio() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E05Backup(Nova()).Situacao);
 
     [Fact]
-    public void E06_erro_backup_depois_da_janela()
+    public void E05_erro_backup_depois_da_janela()
     {
         var dados = DadosValidos() with { BackupEm = Inicio.AddDays(1) };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E06Backup(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E05Backup(Nova(dados)).Situacao);
     }
 
     [Fact]
-    public void E06_erro_backup_sem_responsavel()
+    public void E05_erro_backup_sem_responsavel()
     {
         var dados = DadosValidos() with { BackupResponsavel = "" };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E06Backup(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E05Backup(Nova(dados)).Situacao);
     }
 
     [Fact]
-    public void E07_ok_com_passos_completos() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E07PassosDeExecucao(Nova()).Situacao);
+    public void E06_ok_com_passos_completos() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E06PassosDeExecucao(Nova()).Situacao);
 
     [Fact]
-    public void E07_erro_sem_passos() =>
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E07PassosDeExecucao(Nova(DadosValidos() with { PassosExecucao = [] })).Situacao);
+    public void E06_erro_sem_passos() =>
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E06PassosDeExecucao(Nova(DadosValidos() with { PassosExecucao = [] })).Situacao);
 
     [Fact]
-    public void E07_erro_passo_sem_responsavel()
+    public void E06_erro_passo_sem_responsavel()
     {
         var dados = DadosValidos() with { PassosExecucao = [new DadosPasso("Trocar o equipamento", " ")] };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E07PassosDeExecucao(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E06PassosDeExecucao(Nova(dados)).Situacao);
     }
 
-    [Fact]
-    public void E08_ok_risco_medio_com_plano_de_rollback() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E08Rollback(Nova()).Situacao);
+
+
+
 
     [Fact]
-    public void E08_nao_aplicavel_risco_baixo_sem_rollback()
-    {
-        var dados = DadosValidos() with { Risco = NivelRisco.Baixo, PassosRollback = [], CriterioRollback = null, TempoRollbackMinutos = null };
-
-        Assert.Equal(SituacaoRegra.NaoAplicavel, GmudRegras.E08Rollback(Nova(dados)).Situacao);
-    }
+    public void E07_ok_com_responsavel_tecnico() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E07ResponsavelTecnico(Nova()).Situacao);
 
     [Fact]
-    public void E08_erro_risco_alto_sem_passos_de_rollback()
-    {
-        var dados = DadosValidos() with { Risco = NivelRisco.Alto, PassosRollback = [] };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E08Rollback(Nova(dados)).Situacao);
-    }
-
-    [Fact]
-    public void E08_erro_risco_medio_sem_mitigacao()
-    {
-        var dados = DadosValidos() with { Mitigacao = "" };
-
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E08Rollback(Nova(dados)).Situacao);
-    }
-
-    [Fact]
-    public void E09_ok_com_responsavel_tecnico() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E09ResponsavelTecnico(Nova()).Situacao);
-
-    [Fact]
-    public void E09_erro_sem_responsavel_tecnico()
+    public void E07_erro_sem_responsavel_tecnico()
     {
         var dados = DadosValidos() with { ResponsavelTecnicoId = null };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E09ResponsavelTecnico(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E07ResponsavelTecnico(Nova(dados)).Situacao);
     }
 
     [Fact]
-    public void E10_ok_com_comunicacao_completa() =>
-        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E10Comunicacoes(Nova()).Situacao);
+    public void E08_ok_com_comunicacao_completa() =>
+        Assert.Equal(SituacaoRegra.Ok, GmudRegras.E08Comunicacoes(Nova()).Situacao);
 
     [Fact]
-    public void E10_nao_aplicavel_sem_clientes_e_sem_comunicacoes()
+    public void E08_nao_aplicavel_sem_clientes_e_sem_comunicacoes()
     {
         var dados = DadosValidos() with { ImpactaClientes = false, Comunicacoes = [] };
 
-        Assert.Equal(SituacaoRegra.NaoAplicavel, GmudRegras.E10Comunicacoes(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.NaoAplicavel, GmudRegras.E08Comunicacoes(Nova(dados)).Situacao);
     }
 
     [Fact]
-    public void E10_erro_comunicacao_sem_canal()
+    public void E08_erro_comunicacao_sem_canal()
     {
         var dados = DadosValidos() with
         {
             Comunicacoes = [new DadosComunicacao("Clientes", null, null, MomentoComunicacao.Antes)]
         };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E10Comunicacoes(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E08Comunicacoes(Nova(dados)).Situacao);
     }
 
     [Fact]
-    public void E10_erro_impacta_clientes_sem_comunicacao()
+    public void E08_erro_impacta_clientes_sem_comunicacao()
     {
         var dados = DadosValidos() with { Comunicacoes = [] };
 
-        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E10Comunicacoes(Nova(dados)).Situacao);
+        Assert.Equal(SituacaoRegra.Erro, GmudRegras.E08Comunicacoes(Nova(dados)).Situacao);
     }
 }
