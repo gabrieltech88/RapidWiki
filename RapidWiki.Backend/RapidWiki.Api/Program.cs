@@ -27,6 +27,8 @@ builder.Services.AddMediatR(cfg =>
 
 builder.Services.AddExceptionHandler<ArgumentNullExceptionHandler>();
 builder.Services.AddExceptionHandler<UnauthorizedAccessExceptionHandler>();
+builder.Services.AddExceptionHandler<ConflictExceptionHandler>();
+builder.Services.AddExceptionHandler<GmudExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();

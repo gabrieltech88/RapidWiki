@@ -40,9 +40,10 @@ export async function removeFavoriteDepartment(id: string): Promise<void> {
     await api.delete(`/departamento/${id}/favorito`);
 }
 
-export async function getDepartmentsForProcedure(): Promise<Department[]> {
+export async function getDepartmentsForProcedure(signal?: AbortSignal): Promise<Department[]> {
     const response = await api.get<ApiDepartment[]>(
-        "/departamento/get_departamentos_para_procedimento"
+        "/departamento/get_departamentos_para_procedimento",
+        { signal },
     );
 
     return mapDepartments(response.data);

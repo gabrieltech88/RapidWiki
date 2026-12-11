@@ -9,6 +9,11 @@ public class Usuario
     public string Nome { get; private set; } = string.Empty;
     public bool DeveAlterarSenha { get; private set; }
 
+    /// <summary>
+    /// Gerente da empresa: aprova GMUD emergencial.
+    /// </summary>
+    public bool Gerente { get; private set; }
+
     private Usuario() { }
 
     public Usuario(Guid id, string nome)
@@ -28,6 +33,11 @@ public class Usuario
         {
             Departamentos.Add(departamento);
         }
+    }
+
+    public void DefinirGerente(bool gerente)
+    {
+        Gerente = gerente;
     }
 
     public void ConfirmarTrocaDeSenha()

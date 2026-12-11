@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Infrastructure.Persistence;
@@ -17,6 +18,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     public DbSet<Procedimento> Procedimentos { get; set; }
     public DbSet<ProcedimentoRascunho> ProcedimentosRascunhos { get; set; }
     public DbSet<Arquivo> Arquivos { get; set; }
+    public DbSet<Gmud> Gmuds { get; set; }
 
     public DbSet<MapaMental> MapasMentais { get; set; }
     public DbSet<MapaMentalRascunho> MapasMentaisRascunhos { get; set; }
@@ -81,5 +83,122 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             .HasMany(a => a.Departamentos)
             .WithMany(d => d.Arquivos)
             .UsingEntity(j => j.ToTable("ArquivosDepartamentos"));
+
+        ConfigurarGmud(modelBuilder);
+    }
+
+    private static void ConfigurarGmud(ModelBuilder modelBuilder)
+    {
+        // Os IDs são gerados pelo domínio. ValueGeneratedNever faz o EF inserir as linhas filhas
+        // novas adicionadas às coleções de uma GMUD já rastreada.
+        modelBuilder.Entity<Gmud>(gmud =>
+        {
+            gmud.Property(g => g.Id).ValueGeneratedNever();
+            gmud.Property(g => g.Versao).IsConcurrencyToken();
+            gmud.Property(g => g.Codigo).HasMaxLength(20);
+            gmud.HasIndex(g => g.Codigo).IsUnique();
+            gmud.Property(g => g.Titulo).HasMaxLength(Gmud.TituloTamanhoMaximo).IsRequired();
+            gmud.Property(g => g.BackupResponsavel).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
+            gmud.HasIndex(g => g.Status);
+            gmud.HasIndex(g => g.InicioPrevisto);
+
+            gmud.Ignore(g => g.PassosExecucao);
+            gmud.Ignore(g => g.AprovacaoPendente);
+
+            gmud.HasOne(g => g.Solicitante).WithMany().HasForeignKey(g => g.SolicitanteId).OnDelete(DeleteBehavior.Restrict);
+            gmud.HasOne(g => g.ResponsavelTecnico).WithMany().HasForeignKey(g => g.ResponsavelTecnicoId).OnDelete(DeleteBehavior.Restrict);
+            gmud.HasOne(g => g.Aprovador).WithMany().HasForeignKey(g => g.AprovadorId).OnDelete(DeleteBehavior.Restrict);
+
+            gmud.HasMany(g => g.Executores).WithOne().HasForeignKey(e => e.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.Validadores).WithOne().HasForeignKey(v => v.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.Passos).WithOne().HasForeignKey(p => p.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.Comunicacoes).WithOne().HasForeignKey(c => c.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.Historico).WithOne().HasForeignKey(h => h.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.Ocorrencias).WithOne().HasForeignKey(o => o.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasOne(g => g.GmudOrigem).WithMany(g => g.Correcoes).HasForeignKey(g => g.GmudOrigemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GmudSequencia>(sequencia =>
+        {
+            sequencia.ToTable("GmudSequencias");
+            sequencia.HasKey(s => s.Ano);
+            sequencia.Property(s => s.Ano).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<GmudExecutor>(executor =>
+        {
+            executor.ToTable("GmudExecutores");
+            executor.Property(e => e.Id).ValueGeneratedNever();
+            executor.HasOne(e => e.Usuario).WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            executor.HasIndex(e => new { e.GmudId, e.UsuarioId }).IsUnique();
+        });
+
+        modelBuilder.Entity<GmudValidador>(validador =>
+        {
+            validador.ToTable("GmudValidadores");
+            validador.Property(v => v.Id).ValueGeneratedNever();
+            validador.HasOne(v => v.Usuario).WithMany().HasForeignKey(v => v.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            validador.HasIndex(v => new { v.GmudId, v.UsuarioId }).IsUnique();
+        });
+
+        modelBuilder.Entity<GmudPasso>(passo =>
+        {
+            passo.ToTable("GmudPassos");
+            passo.Property(p => p.Id).ValueGeneratedNever();
+            passo.Property(p => p.Responsavel).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
+            passo.HasOne(p => p.ExecutadoPor).WithMany().HasForeignKey(p => p.ExecutadoPorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GmudComunicacao>(comunicacao =>
+        {
+            comunicacao.ToTable("GmudComunicacoes");
+            comunicacao.Property(c => c.Id).ValueGeneratedNever();
+            comunicacao.Property(c => c.Parte).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
+            comunicacao.Property(c => c.Contato).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
+            comunicacao.HasOne(c => c.EnviadaPor).WithMany().HasForeignKey(c => c.EnviadaPorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GmudHistorico>(historico =>
+        {
+            historico.ToTable("GmudHistorico");
+            historico.Property(h => h.Id).ValueGeneratedNever();
+            historico.HasOne(h => h.Usuario).WithMany().HasForeignKey(h => h.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            historico.HasIndex(h => new { h.GmudId, h.Data });
+        });
+
+        modelBuilder.Entity<GmudOcorrencia>(ocorrencia =>
+        {
+            ocorrencia.ToTable("GmudOcorrencias");
+            ocorrencia.Property(o => o.Id).ValueGeneratedNever();
+            ocorrencia.HasOne(o => o.Departamento).WithMany().HasForeignKey(o => o.DepartamentoId).OnDelete(DeleteBehavior.Restrict);
+            ocorrencia.HasOne(o => o.RegistradaPor).WithMany().HasForeignKey(o => o.RegistradaPorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // As datas da GMUD são gravadas em UTC. Na leitura, o MySQL devolve DateTime sem fuso:
+        // o conversor marca o valor como UTC para a API serializá-lo com "Z".
+        var utc = new ValueConverter<DateTime, DateTime>(
+            valor => valor.Kind == DateTimeKind.Local ? valor.ToUniversalTime() : valor,
+            valor => DateTime.SpecifyKind(valor, DateTimeKind.Utc));
+
+        var utcNulo = new ValueConverter<DateTime?, DateTime?>(
+            valor => valor.HasValue && valor.Value.Kind == DateTimeKind.Local ? valor.Value.ToUniversalTime() : valor,
+            valor => valor.HasValue ? DateTime.SpecifyKind(valor.Value, DateTimeKind.Utc) : valor);
+
+        Type[] entidadesGmud = [typeof(Gmud), typeof(GmudExecutor), typeof(GmudValidador), typeof(GmudPasso), typeof(GmudComunicacao), typeof(GmudHistorico), typeof(GmudOcorrencia)];
+
+        foreach (var tipo in entidadesGmud)
+        {
+            foreach (var propriedade in modelBuilder.Entity(tipo).Metadata.GetProperties())
+            {
+                if (propriedade.ClrType == typeof(DateTime))
+                {
+                    propriedade.SetValueConverter(utc);
+                }
+                else if (propriedade.ClrType == typeof(DateTime?))
+                {
+                    propriedade.SetValueConverter(utcNulo);
+                }
+            }
+        }
     }
 }

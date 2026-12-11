@@ -8,12 +8,13 @@ A RapidWiki é a wiki interna da Rapid Fibra para reunir conhecimento de trabalh
 - Crie mapas mentais e diagramas por departamento, edite em tempo real e exporte em PNG ou PDF.
 - Envie, liste e baixe arquivos associados a departamentos.
 - Gerencie usuários, perfis de acesso e departamentos no painel administrativo.
+- Registre e acompanhe mudanças (GMUD) com ambientes afetados, protocolos IXC, riscos, plano, executores, validadores que dão o OK antes e comentam depois da execução, aprovação de gerente na emergencial e ocorrências após a conclusão. Veja [GMUD](docs/gmud.md).
 
 ## Stack e arquitetura
 
 | Projeto | Tecnologias principais | Estrutura |
 | --- | --- | --- |
-| [Backend](RapidWiki.Backend/) | C#, .NET 10, ASP.NET Core, MediatR 14, EF Core 9, Pomelo/MySQL e ASP.NET Core Identity | Solução `RapidWiki.sln` com Api, Application, Domain e Infrastructure |
+| [Backend](RapidWiki.Backend/) | C#, .NET 10, ASP.NET Core, MediatR 14, EF Core 9, Pomelo/MySQL, ASP.NET Core Identity e xUnit | Solução `RapidWiki.sln` com Api, Application, Domain, Infrastructure e Tests |
 | [Frontend](RapidWiki.Frontend/) | React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3 | SPA em `src/`, recursos em `public/` e testes em `tests/` |
 | [Documentação](docs/) | Markdown e Mermaid | Guias técnicos, operacionais e de colaboração |
 
@@ -47,6 +48,7 @@ Abra `http://localhost:5173`. Veja [Configuração do ambiente](docs/development
 | Contratos e dados | [API](docs/api.md) · [Autenticação](docs/authentication.md) · [Banco de dados](docs/database.md) |
 | Recuperação de senha | [Fluxo e segurança](docs/authentication.md#recuperação-de-senha) · [SMTP e chaves em produção](docs/deployment.md#recuperação-de-senha-em-produção) |
 | Mapas mentais | [Editor, colaboração e exportação](docs/mind-maps.md) |
+| Processos | [GMUD](docs/gmud.md) |
 | Trabalho no monorepo | [Desenvolvimento](docs/development.md) · [Publicação](docs/deployment.md) · [Contribuição](docs/contributing.md) |
 
 ## Contribuição

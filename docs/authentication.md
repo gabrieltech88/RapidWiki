@@ -40,6 +40,10 @@ A edição exige acesso a todos os departamentos oficiais e da revisão, com ace
 
 A API aplica atributos `Authorize` e restrições de role nos controllers. Handlers e repositórios complementam o controle usando o usuário atual, o status e os vínculos de departamento. O endpoint de seleção de departamentos para procedimentos retorna todos os departamentos para `Admin` e `Editor`. A lista de departamentos da navegação retorna os vínculos do usuário sem acesso global.
 
+Na GMUD, `Admin` e `Editor` criam, editam as próprias GMUDs e criam GMUDs de correção. Não há aprovação de gestor na GMUD normal: quem valida o plano e comenta a execução são os validadores apontados na GMUD, `Admin` ou `Editor`, exceto o solicitante, o responsável técnico e os executores. O responsável técnico e os executores, que podem ter qualquer perfil, operam a execução (iniciar, registrar passos e comunicações e encerrar). Qualquer usuário autenticado consulta todas as GMUDs e registra ocorrências até 10 dias após a conclusão. As rotas de validação e execução exigem só a sessão; o domínio confere perfil e vínculo com a GMUD, e o histórico registra o papel de quem agiu. Veja [GMUD](gmud.md#papéis).
+
+A marca **Gerente** do cadastro de usuário (`Usuarios.Gerente`, editada por `Admin` na Administração) é independente do perfil e serve só à GMUD: apenas usuários marcados aprovam a GMUD emergencial depois da execução. Ela é lida do banco a cada requisição da GMUD, então vale sem novo login.
+
 A tela de envio de arquivos é restrita a `Admin`, mas o endpoint de upload exige somente autenticação. Upload e leitura de imagens também exigem autenticação no controller e usam armazenamento por nome. Os filtros por departamento de listagem e download de arquivos são aplicados separadamente dos endpoints de imagem. Veja [API](api.md) para a permissão de cada rota.
 
 ## Referências no código

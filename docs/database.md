@@ -13,12 +13,13 @@ A migration `AddMapasMentais` acrescenta mapa, revisão e dois conjuntos de vín
 
 | Entidade | Dados e restrições |
 | --- | --- |
-| `Usuario` | GUID compartilhado com a conta Identity pelo código, nome e indicador `DeveAlterarSenha`. O modelo EF não declara uma FK entre `Usuarios` e `AspNetUsers`. |
+| `Usuario` | GUID compartilhado com a conta Identity pelo código, nome, indicador `DeveAlterarSenha` e marca `Gerente` (aprova GMUD emergencial). O modelo EF não declara uma FK entre `Usuarios` e `AspNetUsers`. |
 | `Departamento` | GUID e nome com índice único. A associação com usuários delimita o acesso em consultas da aplicação. |
 | `DepartamentoFavorito` | Preferência por conta na tabela `DepartamentosFavoritos`. Chave primária `(UsuarioId, DepartamentoId)`, data de criação em UTC e exclusão em cascata ao excluir o usuário ou o departamento. |
 | `Procedimento` | Título, descrição, conteúdo, status, datas de criação/alteração e departamentos. Autor obrigatório, com exclusão do autor restrita enquanto houver referência. O último atualizador é opcional. |
 | `ProcedimentoRascunho` | Conteúdo e metadados da revisão, editor obrigatório e vínculo com um procedimento. `ProcedimentoId` é único, permitindo até uma revisão por procedimento. |
 | `Arquivo` | Nome, tipo, tamanho em bytes, data e departamentos. O GUID identifica o diretório usado para o conteúdo em disco. |
+| `Gmud` e filhas | Requisição de mudança e suas listas: executores, validadores, passos, comunicações, histórico e ocorrências. Veja [GMUD](#gmud). |
 
 O modelo usa GUIDs nas entidades. O status de procedimento é enum no domínio e inteiro no banco. Os casos de uso exigem ao menos um departamento para gravar procedimentos e arquivos. A cardinalidade do schema nas tabelas associativas admite zero vínculos.
 
@@ -51,6 +52,41 @@ erDiagram
 
 As associações de usuários, procedimentos publicados ou em rascunho inicial, e arquivos a departamentos usam tabelas intermediárias com chaves compostas. Já a coleção `ProcedimentoRascunho.Departamentos` usa uma relação por convenção no snapshot. A FK de sombra `ProcedimentoRascunhoId` é opcional em `Departamentos`. Essa relação difere do vínculo muitos-para-muitos de `Procedimento`.
 
+## GMUD
+
+As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. A migration `GmudConcorrenciaENumeracao` adiciona a versão de concorrência em `Gmuds` e a tabela `GmudSequencias`, com a última sequência reservada por ano. A carga inicial usa o maior sufixo numérico já registrado em cada ano. O processo e as regras estão em [GMUD](gmud.md).
+
+| Tabela | Dados e restrições |
+| --- | --- |
+| `Gmuds` | Código `GMUD-AAAA-NNNN` único e nulo até o envio, GMUD de origem (correção), título (até 120), tipo, prioridade, status, risco e resultado como inteiros, textos da descrição, dos riscos da execução e da não implementação e da observação sobre clientes, protocolos IXC e ambientes afetados como listas de texto em JSON (`longtext`), janela com data alternativa, backup de dados, indicadores de indisponibilidade e de clientes, aprovação do gerente (emergencial), encerramento e data de conclusão. Índices em `Status` e `InicioPrevisto`. |
+| `GmudExecutores` | Usuário executor. Índice único em `(GmudId, UsuarioId)` |
+| `GmudValidadores` | Usuário validador. Validação do plano: posição (De acordo ou Não de acordo), observação e data. Validação da execução: avaliação (Sem ressalvas ou Com ressalvas), comentário e data. Índice único em `(GmudId, UsuarioId)` |
+| `GmudPassos` | Ordem, descrição, responsável em texto (até 200), status, horário e usuário que registrou a execução |
+| `GmudComunicacoes` | Ordem, parte e contato (até 200), canal, momento, indicador de envio, horário e usuário que registrou |
+| `GmudHistorico` | Usuário, papel do usuário na ação, ação, status anterior e novo, comentário e data. Índice em `(GmudId, Data)` |
+| `GmudOcorrencias` | Tipo, descrição, setor afetado opcional, quem registrou e quando |
+| `GmudSequencias` | Ano como chave primária e último número atribuído. A reserva é confirmada com a transição da GMUD. |
+
+As tabelas filhas são excluídas em cascata com a GMUD. As referências a `Usuarios` (solicitante, responsável técnico, aprovador, executor, validador, quem registrou passos, comunicações e ocorrências e autor do histórico), a `Departamentos` e à GMUD de origem usam `Restrict`: um departamento citado em ocorrência de GMUD não pode ser excluído, e o caso de uso responde `409` antes de chegar ao banco. Os IDs são gerados pelo domínio (`ValueGeneratedNever`), o que permite ao EF inserir as linhas filhas novas de uma GMUD já carregada. As colunas de data guardam UTC.
+
+```mermaid
+erDiagram
+    Usuarios ||--o{ Gmuds : "solicitante"
+    Usuarios |o--o{ Gmuds : "responsavel tecnico"
+    Usuarios |o--o{ Gmuds : "aprovador"
+    Gmuds ||--o{ GmudExecutores : "executores"
+    Usuarios ||--o{ GmudExecutores : "executor"
+    Gmuds ||--o{ GmudValidadores : "validadores"
+    Usuarios ||--o{ GmudValidadores : "validador"
+    Gmuds ||--o{ GmudPassos : "plano"
+    Gmuds ||--o{ GmudComunicacoes : "comunicacao"
+    Gmuds ||--o{ GmudHistorico : "historico"
+    Usuarios ||--o{ GmudHistorico : "autor"
+    Gmuds ||--o{ GmudOcorrencias : "ocorrencias"
+    Departamentos |o--o{ GmudOcorrencias : "setor afetado"
+    Gmuds |o--o{ Gmuds : "correcao"
+```
+
 ## Migrations e seed
 
 Os arquivos e o snapshot ficam em [Infrastructure/Persistence/Migrations](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/Migrations/). A API usa `Database.MigrateAsync()` antes de atender e em seguida chama `DatabaseSeeder`, que prepara roles e o administrador inicial conforme a configuração.
@@ -58,5 +94,14 @@ Os arquivos e o snapshot ficam em [Infrastructure/Persistence/Migrations](../Rap
 Para mapas mentais, aplique `20261210134108_AddMapasMentais` e depois `20261210150734_AddOperacoesColaborativas`. A primeira cria a persistência de mapas, rascunhos e vínculos departamentais. A segunda cria o registro de operações confirmadas e sustenta a idempotência. O conteúdo v1 e v2 é armazenado em JSON.
 
 A migration `AddDepartamentosFavoritos` cria a tabela de preferências. Os dados de acesso continuam definidos pelos vínculos e perfis existentes.
+
+A migration `AddGmud` cria as tabelas da GMUD e a coluna `Usuarios.Gerente`. Ela ainda não foi publicada e foi regenerada ao longo do desenvolvimento; um banco local que aplicou uma versão anterior dela, ou as migrations `GmudValidadoresExecutores` e `GmudRecursosNecessarios`, precisa revertê-las com o código daquela versão (`dotnet ef database update AddDepartamentosFavoritos`) antes de aplicar a atual. A reversão apaga as GMUDs locais.
+
+Para gerar uma migration, use a ferramenta `dotnet-ef` na mesma versão do EF Core (9.0.19) e o projeto da API como inicialização, com `ASPNETCORE_ENVIRONMENT=Development` para ler a conexão local. A detecção da versão do MySQL exige o banco acessível.
+
+```sh
+dotnet tool install --global dotnet-ef --version 9.0.19
+dotnet ef migrations add NomeDaMigration --project ./RapidWiki.Backend/RapidWiki.Infrastructure --startup-project ./RapidWiki.Backend/RapidWiki.Api --output-dir Persistence/Migrations
+```
 
 Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migration gerada, snapshot e impacto em registros existentes. Confira o banco selecionado e valide em um MySQL local dedicado. A aplicação não oferece um procedimento operacional versionado para rollback de schema em produção. Consulte [Ambiente local](development.md) e [Publicação](deployment.md).

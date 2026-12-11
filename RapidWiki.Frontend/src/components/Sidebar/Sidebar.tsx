@@ -6,6 +6,7 @@ import {
     Building2,
     ChevronDown,
     ChevronsUpDown,
+    ClipboardList,
     Files,
     FileText,
     Home,
@@ -15,6 +16,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
+    PlusSquare,
     Settings,
     Sun,
     UserRound,
@@ -144,6 +146,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: Sideb
     const [selection, setSelection] = useState<{ routeId?: string; departmentId?: string }>();
     const activeDepartmentId = useMatch("/departments/:departmentId/*")?.params.departmentId;
     const legacyProcedures = useMatch("/departments/:departmentId");
+    const gmudRoute = useMatch("/gmuds/:gmudId/*");
+    const viewingGmud = Boolean(gmudRoute && gmudRoute.params.gmudId !== "nova");
     const expandedDepartmentId = selection && selection.routeId === activeDepartmentId
         ? selection.departmentId
         : activeDepartmentId;
@@ -248,6 +252,27 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: Sideb
                             />
                         </>
                     )}
+                </div>
+
+                <div className={styles.section} role="group" aria-label="GMUD">
+                    <h2 className={styles.sectionTitle}>GMUD</h2>
+                    {canWrite && (
+                        <SidebarLink
+                            to="/gmuds/nova"
+                            label="Nova GMUD"
+                            icon={<PlusSquare size={17} aria-hidden="true" />}
+                            collapsed={collapsed}
+                            onClick={onClose}
+                        />
+                    )}
+                    <SidebarLink
+                        to="/gmuds"
+                        label="GMUDs"
+                        icon={<ClipboardList size={17} aria-hidden="true" />}
+                        collapsed={collapsed}
+                        onClick={onClose}
+                        legacyActive={viewingGmud}
+                    />
                 </div>
 
                 <div className={styles.favorites}>

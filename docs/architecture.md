@@ -24,6 +24,7 @@ flowchart LR
 | `RapidWiki.Application` | Casos de uso, DTOs, mapeamentos e abstrações de identidade, armazenamento, repositórios e unidade de trabalho |
 | `RapidWiki.Domain` | Entidades e estados do domínio, com operações de atualização de entidades |
 | `RapidWiki.Infrastructure` | Repositórios EF Core, transações, MySQL, ASP.NET Core Identity, seed e armazenamento de arquivos |
+| `RapidWiki.Tests` | Testes xUnit do domínio, sem banco de dados. Referencia o Domain e não faz parte do publish |
 
 ## Fluxo de uma requisição
 
@@ -35,7 +36,7 @@ flowchart LR
 
 ## Limites dos dados
 
-O banco guarda contas do Identity, perfis de aplicação, departamentos, procedimentos, revisões e metadados de arquivos. O conteúdo do procedimento é uma string que pode guardar JSON do Tiptap ou Markdown legado. Imagens incorporadas são referenciadas por URL. O conteúdo binário das imagens e dos arquivos fica em disco. Consulte [Banco de dados](database.md), [Backend](backend.md) e [Frontend](frontend.md).
+O banco guarda contas do Identity, perfis de aplicação, departamentos, procedimentos, revisões, metadados de arquivos e GMUDs. O conteúdo do procedimento é uma string que pode guardar JSON do Tiptap ou Markdown legado. Imagens incorporadas são referenciadas por URL. O conteúdo binário das imagens e dos arquivos fica em disco. Consulte [Banco de dados](database.md), [Backend](backend.md) e [Frontend](frontend.md).
 
 ## Referências no código
 

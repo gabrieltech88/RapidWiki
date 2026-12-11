@@ -11,6 +11,8 @@ export interface AdminUser {
     email: string;
     role: UserRole;
     active: boolean;
+    /** Gerente da empresa: aprova GMUD emergencial. */
+    manager: boolean;
     departments: Department[];
 }
 

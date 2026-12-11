@@ -1,0 +1,213 @@
+.field {
+    position: relative;
+    min-width: 0;
+}
+
+.field > input[data-date-time] {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 70px 8px 11px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-md);
+    color: var(--color-text-primary);
+    background: var(--color-background-secondary);
+    font: inherit;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.field > input[data-date-time]:focus {
+    outline: none;
+    border-color: var(--color-primary-border);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.field > input[data-date-time]:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.field > input[data-date-time][aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
+
+.actions {
+    position: absolute;
+    inset-inline-end: 4px;
+    inset-block: 0;
+    display: flex;
+    align-items: center;
+}
+
+.actions button,
+.popup button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-primary);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font: inherit;
+}
+
+.actions button {
+    width: 30px;
+    height: 30px;
+    color: var(--color-text-secondary);
+}
+
+.actions button:hover:not(:disabled),
+.actions button[data-popup-open],
+.popup button:hover:not(:disabled) {
+    color: var(--color-text-primary);
+    background: var(--color-background-tertiary);
+}
+
+.actions button:focus-visible,
+.popup :is(button, select, input):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+}
+
+.actions button:disabled,
+.popup button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.positioner {
+    z-index: 1110;
+}
+
+.popup {
+    box-sizing: border-box;
+    width: min(320px, var(--available-width, calc(100vw - 20px)));
+    max-height: var(--available-height, calc(100dvh - 20px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-background-secondary);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+    color: var(--color-text-primary);
+    font-size: 0.85rem;
+    color-scheme: light;
+}
+
+:global([data-theme="dark"]) .popup {
+    color-scheme: dark;
+}
+
+.navigation {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 64px 32px;
+    gap: 4px;
+}
+
+.navigation input,
+.popup select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 34px;
+    padding: 4px 6px;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-md);
+    color: var(--color-text-primary);
+    font: inherit;
+}
+
+.navigation select {
+    text-transform: capitalize;
+}
+
+.navigation input {
+    text-align: center;
+}
+
+.calendar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    margin-block: 10px;
+    text-align: center;
+}
+
+.calendar span {
+    display: grid;
+    place-items: center;
+    min-height: 24px;
+    font-size: 0.72rem;
+    color: var(--color-text-secondary);
+}
+
+.calendar button {
+    min-height: 32px;
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar button[aria-current="date"] {
+    border-color: var(--color-primary);
+    font-weight: 700;
+}
+
+.calendar button[aria-pressed="true"],
+.calendar button[aria-pressed="true"]:hover,
+.popup .confirm {
+    background: var(--color-button-primary);
+    color: var(--color-button-primary-text);
+}
+
+.time {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.time label {
+    display: grid;
+    gap: 4px;
+}
+
+.footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.footer button {
+    min-height: 34px;
+    padding: 4px 10px;
+}
+
+.popup .confirm:hover:not(:disabled) {
+    background: var(--color-button-primary-hover);
+    color: var(--color-button-primary-text);
+}
+
+.error {
+    font-size: 0.78rem;
+    color: var(--color-danger);
+}
+
+.calendar button[aria-disabled="true"] {
+    color: var(--color-text-muted);
+    background: transparent;
+    cursor: not-allowed;
+}
+
+.time label span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.time label svg {
+    color: var(--color-text-secondary);
+}

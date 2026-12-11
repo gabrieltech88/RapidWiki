@@ -33,6 +33,9 @@ Sessão e tema usam React Context. Estado de tela e formulário usa hooks locais
 | `/departments/:departmentId/arquivos`, `/arquivos/novo` | Lista de arquivos e envio |
 | `/documentation-standard` | Página do padrão de documentação |
 | `/admin` | Administração de usuários e departamentos |
+| `/gmuds` | Lista de GMUDs com busca e filtros por status, tipo, setor e período |
+| `/gmuds/nova`, `/gmuds/nova?origem=:id` | Nova GMUD e GMUD de correção (`Editor` e `Admin`) |
+| `/gmuds/:gmudId`, `/gmuds/:gmudId/editar` | Detalhe com aprovação, execução, conclusão, ocorrências e histórico; edição |
 
 `ProtectedRoute` envolve o layout principal e decide entre tela de carregamento, login, troca de senha ou rota interna. A sidebar e telas de escrita usam o perfil para apresentar ações. As permissões efetivas vêm da API.
 
@@ -40,7 +43,7 @@ Endereços sem rota exibem a página **Página não encontrada**, com um link pa
 
 ## Navegação e favoritos
 
-A Sidebar reúne Acesso rápido, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Os cards de departamentos e os favoritos oferecem atalhos para Procedimentos, Mapas mentais e Arquivos. O menu **Criar** reutiliza os formulários existentes para procedimentos, mapas mentais e envio de arquivos, conforme o perfil. Em uma rota de departamento, o formulário usa esse departamento como seleção inicial após confirmar que ele é elegível.
+A Sidebar reúne Acesso rápido, GMUD, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. A seção GMUD mostra **Nova GMUD** para `Editor` e `Admin` e **GMUDs** para todos. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Os cards de departamentos e os favoritos oferecem atalhos para Procedimentos, Mapas mentais e Arquivos. O menu **Criar** reutiliza os formulários existentes para procedimentos, mapas mentais e envio de arquivos, conforme o perfil. Em uma rota de departamento, o formulário usa esse departamento como seleção inicial após confirmar que ele é elegível.
 
 Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e a cor de destaque identifica o atalho da página ativa.
 
@@ -51,6 +54,16 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 ## Integração HTTP
 
 [api.ts](../RapidWiki.Frontend/src/api/api.ts) cria uma instância Axios com `VITE_API_URL` e `withCredentials: true`. Os serviços conhecem os nomes dos campos da API e os adaptam para os modelos da interface, como `titulo` para `title` e `deveAlterarSenha` para `mustChangePassword`. Listagens paginadas interpretam `items`, `page`, `pageSize` e `totalItems`. Formulários de arquivos enviam `FormData` e downloads usam resposta binária. Confira as [rotas e contratos](api.md) ao alterar serviços.
+
+## GMUD
+
+As telas ficam em `src/pages/Gmud/`: `GmudList`, `GmudForm` e `GmudDetail`, com estilos compartilhados em `Gmud.module.css` e peças comuns (selos de status e lista de regras) em `GmudParts.tsx`. O serviço é [`gmudService.ts`](../RapidWiki.Frontend/src/services/gmudService.ts), os tipos estão em `src/types/Gmud.ts` e os rótulos e conversões de data em `src/lib/gmud.ts`. Os tipos mantêm os nomes de campo da API, porque o módulo inteiro usa o vocabulário do processo. O fluxo e as regras estão no [guia de GMUD](gmud.md).
+
+- **Lista:** os filtros ficam na URL (`search`, `status`, `tipo`, `ambiente`, `de`, `ate` e `page`), e a busca é aplicada após uma pausa na digitação. O período usa o dia local inteiro. O filtro de ambiente usa a lista de `get_ambientes`, e cada item mostra os ambientes afetados.
+- **Formulário:** organizado nos blocos do processo, com listas de passos e comunicações que permitem incluir, remover e reordenar itens. Prioridade fica ao lado do tipo; protocolos IXC são incluídos um a um (Enter ou **Adicionar**) e aparecem como etiquetas removíveis; os ambientes afetados são caixas de seleção carregadas de `get_ambientes`. No impacto, a duração da indisponibilidade é escolhida em horas, em blocos de 30 minutos, e **Pode impactar clientes** abre a quantidade e a observação. No bloco **Equipe responsável**, executores e validadores são escolhidos numa lista e viram etiquetas removíveis; a lista de validadores mostra só `Admin` e `Editor` (`gestor` em `get_usuarios`) e deixa de fora o solicitante, o responsável técnico e os executores. O mesmo bloco tem o campo de recursos necessários para implementação. O risco tem nível, risco da execução e risco da não implementação. A janela tem a data alternativa (backup) e o backup de dados. A descrição de cada passo é uma caixa de texto que cresce com o conteúdo. Salvar não envia a GMUD; o envio fica no detalhe, que mostra as pendências. As datas usam `datetime-local` no fuso do navegador e são enviadas em ISO UTC. Ao editar uma GMUD aprovada, a tela avisa que ela volta para a validação. A GMUD de correção copia da original prioridade, protocolos, ambientes, impacto, equipe responsável e comunicação. Alterações não salvas são protegidas como no formulário de procedimentos.
+- **Detalhe:** os botões dependem de `acoes`, calculado pela API para o usuário da sessão. O painel de regras mostra, conforme o status, as pendências de envio, a validação (V01), as condições para encerrar a execução ou as de conclusão (C01, C02). Uma transição recusada com `422` lista as regras pendentes. O bloco **Validadores** destaca quem ainda não deu o De acordo ou não comentou a execução e tem a tabela com a coluna **Validação do plano** (só na GMUD normal) e a coluna **Comentário da execução**, depois do encerramento, com a data de cada registro. Os botões De acordo, Não de acordo, Execução sem ressalvas e Execução com ressalvas ficam na barra de ações, só para o validador. A descrição dos passos preserva as quebras de linha. Quem opera a execução altera o status dos passos e marca as comunicações enviadas na própria tabela. Encerrar a execução, aprovar como gerente (emergencial), cancelar, iniciar a execução, validar, comentar e registrar ocorrência abrem um diálogo que exige o texto quando a regra pede. A lista e o detalhe mostram selos de status, tipo, prioridade, risco e **Aguardando gerente** na emergencial pendente. O histórico aparece do mais recente para o mais antigo, com o papel de cada pessoa.
+- **Datas da GMUD:** o seletor compartilhado usa calendário com horário de 24 horas e aceita digitação em dd/MM/aaaa HH:mm. Os campos mantêm o horário local durante a edição e usam a conversão existente para UTC ao enviar. Início, fim e deadline podem ficar vazios no rascunho e são exigidos no envio para validação.
+- **Administração:** o modal de usuário tem a caixa **Gerente (aprova GMUD emergencial)**, e a lista mostra "· Gerente" ao lado do perfil.
 
 ## Editor, imagens e visualização
 
