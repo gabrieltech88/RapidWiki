@@ -43,10 +43,13 @@ npm run build
 | Área | Requisito verificável |
 | --- | --- |
 | API e SPA | A SPA chama `/app/v1` na própria origem em produção. A camada de hospedagem precisa servir os artefatos da SPA, encaminhar a API preservando o prefixo e permitir que uma atualização de rota da SPA carregue o `index.html`. |
+| Binding da API | Defina `ASPNETCORE_URLS=http://127.0.0.1:8018` no ambiente de `rapidwiki.service`. O Apache termina TLS e encaminha a API e o Hub SignalR para esse endereço. |
 | Sessão | O navegador usa o cookie da API. A configuração de TLS e do encaminhamento de requisições precisa ser conferida em conjunto com a [configuração do cookie](authentication.md). |
 | MySQL | Forneça `ConnectionStrings__DefaultConnection` pela configuração do ambiente. Na inicialização, a API aplica migrations e executa seed sobre o banco selecionado. |
 | Seed | Configure `Seed__AdminName` e `Seed__AdminEmail`. `Seed__AdminPassword` é necessária se a conta inicial precisar ser criada. |
 | Armazenamento | Dê ao processo acesso de leitura e escrita em `Storage__ImagesPath` e `Storage__FilesPath`. Os diretórios precisam persistir entre entregas. A restauração deve considerar juntos o banco e os bytes em disco. |
+
+Os perfis de lançamento são usados no desenvolvimento com `dotnet run`. Em produção, configure o endereço pelo ambiente do serviço e mantenha `Kestrel:Endpoints` livre de bindings conflitantes. Confirme no log que a API escuta em `127.0.0.1:8018` e que o Apache continua encaminhando `/app/v1` e o upgrade do SignalR.
 
 Consulte [Desenvolvimento](development.md#configurar-a-api) para o significado das chaves e [Backend](backend.md#imagens-e-arquivos) para a relação entre arquivos e metadados.
 

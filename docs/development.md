@@ -27,7 +27,7 @@ dotnet restore ./RapidWiki.Backend/RapidWiki.sln
 dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --launch-profile http
 ```
 
-O perfil `http` define `Development`. O Kestrel configura explicitamente a porta HTTP `8018` em `Program.cs`, prevalecendo sobre a URL do perfil. Use o log de escuta para confirmar a porta. A base local esperada é `http://localhost:8018/app/v1`.
+O perfil `http` define `Development` e `http://localhost:8018` em `Properties/launchSettings.json`. Ao iniciar sem perfil de lançamento, use `ASPNETCORE_URLS` para configurar o endereço de escuta. Use o log de inicialização para confirmar o binding. A base local esperada é `http://localhost:8018/app/v1`.
 
 ## Avaliar a exportação de PDF
 

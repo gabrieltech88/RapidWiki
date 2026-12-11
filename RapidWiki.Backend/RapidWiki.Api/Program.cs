@@ -15,11 +15,6 @@ var trustRecoveryProxy = builder.AddPasswordRecoveryConfiguration();
 builder.Services.AddInfrastructure(builder.Configuration); 
 builder.Services.AddAutoMapper( cfg => { }, AppDomain.CurrentDomain.GetAssemblies());
 
-builder.WebHost.ConfigureKestrel(options =>
-{
-    options.ListenAnyIP(8018);
-}); 
-
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
