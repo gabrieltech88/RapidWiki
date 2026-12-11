@@ -13,14 +13,12 @@ public class RegistrarOcorrenciaGmudHandler : IRequestHandler<RegistrarOcorrenci
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
     private readonly IDepartamentoRepository _departamentoRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public RegistrarOcorrenciaGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
+    public RegistrarOcorrenciaGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IDepartamentoRepository departamentoRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
         _departamentoRepository = departamentoRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(RegistrarOcorrenciaGmudRequest request, CancellationToken cancellationToken)
@@ -34,7 +32,7 @@ public class RegistrarOcorrenciaGmudHandler : IRequestHandler<RegistrarOcorrenci
 
         var ocorrencia = gmud.RegistrarOcorrencia(_currentUser.Id, request.Tipo, request.Descricao, request.DepartamentoId, DateTime.UtcNow);
 
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return ocorrencia.Id;
     }

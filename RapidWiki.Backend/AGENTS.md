@@ -10,9 +10,9 @@ Siga as [instruções da raiz](../AGENTS.md). Consulte [Backend](../docs/backend
 | `RapidWiki.Application` | Organize casos de uso por funcionalidade em pares `Request` e `Handler`, com `Result` ou DTO quando necessário. Coloque regras de orquestração aqui e reutilize as interfaces de `Abstractions/` e os tipos de `Common/`. |
 | `RapidWiki.Domain` | Coloque entidades e enums em `Entities/` e `Enums/`. Preserve as transições e invariantes próprias das entidades, como atualização de procedimento e troca obrigatória de senha. |
 | `RapidWiki.Infrastructure` | Implemente as interfaces de persistência e serviços de Identity e armazenamento. Registre as implementações em `DependencyInjection.cs`. |
-| `RapidWiki.Tests` | Testes xUnit sem banco. Cada regra da GMUD tem um caso que passa e um que falha. |
+| `RapidWiki.Tests` | Testes xUnit de domínio e testes de integração da GMUD com MySQL local. Consulte [Backend](../docs/backend.md) para configurar os testes de integração. |
 
-Respeite as referências da solução. Api usa Application e Infrastructure. Application usa Domain. Infrastructure usa Application e Domain. Domain é independente. Tests usa Domain. Siga os namespaces e nomes do código vizinho, com PascalCase em tipos e membros públicos e `_camelCase` em campos privados.
+Respeite as referências da solução. Api usa Application e Infrastructure. Application usa Domain. Infrastructure usa Application e Domain. Domain é independente. Tests referencia Domain para as regras e usa a API e a infraestrutura nos testes de integração. Siga os namespaces e nomes do código vizinho, com PascalCase em tipos e membros públicos e `_camelCase` em campos privados.
 
 ## Persistência, API e acesso
 

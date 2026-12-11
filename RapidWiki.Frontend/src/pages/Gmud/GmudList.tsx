@@ -1,5 +1,6 @@
-import { AlertCircle, CalendarClock, ClipboardList, Plus, Search, UserRound, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { DateTimePicker } from "@/components/DateTimePicker/DateTimePicker";
+import { AlertCircle, CalendarClock, ClipboardList, Plus, Search, UserRound, Users, X } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { useAuth } from "@/hooks/useAuth";
@@ -20,6 +21,7 @@ type Estado =
 export function GmudList() {
     const { hasRole } = useAuth();
     const canWrite = hasRole("Admin") || hasRole("Editor");
+    const campoBusca = useRef<HTMLInputElement>(null);
     const [params, setParams] = useSearchParams();
     const [busca, setBusca] = useState(params.get("search") ?? "");
     const [ambientes, setAmbientes] = useState<string[]>([]);
@@ -145,14 +147,21 @@ export function GmudList() {
 
             <div className={styles.filters} role="search">
                 <div className={styles.searchBox}>
-                    <Search size={15} aria-hidden="true" />
+                    <Search className={styles.searchIcon} size={15} aria-hidden="true" />
                     <input
+                        ref={campoBusca}
                         type="search"
                         value={busca}
                         onChange={(event) => setBusca(event.target.value)}
                         placeholder="Buscar por código ou título"
                         aria-label="Buscar por código ou título"
                     />
+                    {busca && (
+                        <button type="button" className={styles.clearSearch} aria-label="Limpar busca"
+                            onClick={() => { setBusca(""); alterar({ search: "" }); campoBusca.current?.focus(); }}>
+                            <X size={15} aria-hidden="true" />
+                        </button>
+                    )}
                 </div>
 
                 <select value={status} onChange={(event) => alterar({ status: event.target.value })} aria-label="Status">
@@ -179,9 +188,11 @@ export function GmudList() {
 
             <div className={styles.periodFilters}>
                 <span>Janela entre</span>
-                <input type="date" value={de} max={ate || undefined} onChange={(event) => alterar({ de: event.target.value })} aria-label="Data inicial da janela" />
+                <DateTimePicker id="janela-de" label="Data inicial da janela" dateOnly value={de} max={ate}
+                    onChange={(value) => alterar({ de: value })} />
                 <span>e</span>
-                <input type="date" value={ate} min={de || undefined} onChange={(event) => alterar({ ate: event.target.value })} aria-label="Data final da janela" />
+                <DateTimePicker id="janela-ate" label="Data final da janela" dateOnly value={ate} min={de}
+                    onChange={(value) => alterar({ ate: value })} />
                 {temFiltro && (
                     <button type="button" className={styles.linkButton} onClick={limparFiltros}>
                         Limpar filtros

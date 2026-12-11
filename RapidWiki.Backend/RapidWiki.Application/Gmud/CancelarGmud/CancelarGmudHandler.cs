@@ -11,13 +11,11 @@ public class CancelarGmudHandler : IRequestHandler<CancelarGmudRequest, Guid>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public CancelarGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUnitOfWork unitOfWork)
+    public CancelarGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(CancelarGmudRequest request, CancellationToken cancellationToken)
@@ -26,7 +24,7 @@ public class CancelarGmudHandler : IRequestHandler<CancelarGmudRequest, Guid>
 
         gmud.Cancelar(_currentUser.Id, request.Motivo);
 
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return gmud.Id;
     }

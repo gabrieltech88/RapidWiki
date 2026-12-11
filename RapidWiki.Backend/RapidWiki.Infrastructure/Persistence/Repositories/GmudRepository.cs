@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
+using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.Common.Dto;
 using RapidWiki.Application.GetGmuds;
 using RapidWiki.Application.Gmuds;
@@ -125,17 +127,65 @@ public class GmudRepository : IGmudRepository
         };
     }
 
-    public Task<string?> GetUltimoCodigoAsync(int ano, CancellationToken cancellationToken = default)
+    public async Task SalvarAsync(CancellationToken cancellationToken)
     {
-        var prefixo = $"GMUD-{ano}-";
-
-        return _context.Gmuds
-            .AsNoTracking()
-            .Where(g => g.Codigo != null && g.Codigo.StartsWith(prefixo))
-            .OrderByDescending(g => g.Codigo)
-            .Select(g => g.Codigo)
-            .FirstOrDefaultAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw Conflito();
+        }
+        catch (DbUpdateException exception) when (BloqueioMySql(exception.InnerException))
+        {
+            throw Conflito();
+        }
     }
+
+    public async Task<Guid> ConfirmarTransicaoAsync(
+        Guid id, Func<Gmud, Task> transicao, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            // As decisões seguintes leem as respostas confirmadas por quem obteve o bloqueio primeiro.
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT Id FROM Gmuds WHERE Id = {id} FOR UPDATE", cancellationToken);
+            var gmud = await GetCompletaAsync(id, cancellationToken) ?? throw new GmudNaoEncontradaException();
+
+            await transicao(gmud);
+            await SalvarAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return gmud.Id;
+        }
+        catch (MySqlException exception) when (BloqueioMySql(exception))
+        {
+            throw Conflito();
+        }
+    }
+
+    public async Task<long> ReservarNumeroAsync(int ano, CancellationToken cancellationToken)
+    {
+        if (_context.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("A numeração da GMUD exige uma transação ativa.");
+
+        await _context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO GmudSequencias (Ano, UltimoNumero) VALUES ({ano}, 1)
+            ON DUPLICATE KEY UPDATE UltimoNumero = UltimoNumero + 1
+            """, cancellationToken);
+
+        return await _context.Database
+            .SqlQuery<long>($"SELECT UltimoNumero AS Value FROM GmudSequencias WHERE Ano = {ano}")
+            .SingleAsync(cancellationToken);
+    }
+
+    private static bool BloqueioMySql(Exception? exception) =>
+        exception is MySqlException { ErrorCode: MySqlErrorCode.LockDeadlock or MySqlErrorCode.LockWaitTimeout };
+
+    private static ConflictException Conflito() =>
+        new("A GMUD foi alterada por outra operação. Atualize a página e tente novamente.");
 
     public async Task<bool> ExisteComDepartamentoAsync(Guid departamentoId, CancellationToken cancellationToken = default)
     {

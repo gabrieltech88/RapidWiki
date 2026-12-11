@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using MediatR;
 using RapidWiki.Domain.Enums;
 
@@ -9,8 +10,8 @@ namespace RapidWiki.Application.GetGmuds;
 public record GetGmudsRequest(
     int Page,
     string? Search,
-    StatusGmud? Status,
-    TipoGmud? Tipo,
+    [EnumDataType(typeof(StatusGmud))] StatusGmud? Status,
+    [EnumDataType(typeof(TipoGmud))] TipoGmud? Tipo,
     string? Ambiente,
     DateTime? De,
     DateTime? Ate

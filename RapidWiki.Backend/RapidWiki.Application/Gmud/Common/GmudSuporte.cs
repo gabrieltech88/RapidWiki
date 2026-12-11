@@ -69,13 +69,12 @@ internal static class GmudSuporte
 
     /// <summary>
     /// Próximo código GMUD-AAAA-NNNN, sequencial dentro do ano no fuso da empresa.
-    /// A unicidade é garantida pelo índice único da coluna Codigo.
+    /// Deve ser reservado na mesma transação que confirma a mudança de status.
     /// </summary>
     public static async Task<string> ProximoCodigoAsync(IGmudRepository repository, CancellationToken cancellationToken)
     {
         var ano = AnoAtual();
-        var ultimo = await repository.GetUltimoCodigoAsync(ano, cancellationToken);
-        var sequencial = ultimo is null ? 1 : int.Parse(ultimo[(ultimo.LastIndexOf('-') + 1)..]) + 1;
+        var sequencial = await repository.ReservarNumeroAsync(ano, cancellationToken);
 
         return $"GMUD-{ano}-{sequencial:D4}";
     }

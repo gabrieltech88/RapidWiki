@@ -12,13 +12,11 @@ public class DeleteGmudHandler : IRequestHandler<DeleteGmudRequest, Guid>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public DeleteGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUnitOfWork unitOfWork)
+    public DeleteGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(DeleteGmudRequest request, CancellationToken cancellationToken)
@@ -36,7 +34,7 @@ public class DeleteGmudHandler : IRequestHandler<DeleteGmudRequest, Guid>
         }
 
         _gmudRepository.Delete(gmud);
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return gmud.Id;
     }

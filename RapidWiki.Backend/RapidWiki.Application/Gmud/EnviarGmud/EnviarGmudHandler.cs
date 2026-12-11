@@ -11,25 +11,19 @@ public class EnviarGmudHandler : IRequestHandler<EnviarGmudRequest, Guid>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public EnviarGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUnitOfWork unitOfWork)
+    public EnviarGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
-        _unitOfWork = unitOfWork;
     }
 
-    public async Task<Guid> Handle(EnviarGmudRequest request, CancellationToken cancellationToken)
+    public Task<Guid> Handle(EnviarGmudRequest request, CancellationToken cancellationToken)
     {
-        var gmud = await GmudSuporte.CarregarAsync(_gmudRepository, request.Id, cancellationToken);
-
-        var codigo = gmud.Codigo ?? await GmudSuporte.ProximoCodigoAsync(_gmudRepository, cancellationToken);
-
-        gmud.Enviar(_currentUser.Id, codigo);
-
-        await _unitOfWork.SaveChangesAsync();
-
-        return gmud.Id;
+        return _gmudRepository.ConfirmarTransicaoAsync(request.Id, async gmud =>
+        {
+            var codigo = gmud.Codigo ?? await GmudSuporte.ProximoCodigoAsync(_gmudRepository, cancellationToken);
+            gmud.Enviar(_currentUser.Id, codigo);
+        }, cancellationToken);
     }
 }

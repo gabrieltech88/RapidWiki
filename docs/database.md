@@ -54,7 +54,7 @@ As associações de usuários, procedimentos publicados ou em rascunho inicial, 
 
 ## GMUD
 
-As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. O processo e as regras estão em [GMUD](gmud.md).
+As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. A migration `GmudConcorrenciaENumeracao` adiciona a versão de concorrência em `Gmuds` e a tabela `GmudSequencias`, com a última sequência reservada por ano. A carga inicial usa o maior sufixo numérico já registrado em cada ano. O processo e as regras estão em [GMUD](gmud.md).
 
 | Tabela | Dados e restrições |
 | --- | --- |
@@ -65,6 +65,7 @@ As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescent
 | `GmudComunicacoes` | Ordem, parte e contato (até 200), canal, momento, indicador de envio, horário e usuário que registrou |
 | `GmudHistorico` | Usuário, papel do usuário na ação, ação, status anterior e novo, comentário e data. Índice em `(GmudId, Data)` |
 | `GmudOcorrencias` | Tipo, descrição, setor afetado opcional, quem registrou e quando |
+| `GmudSequencias` | Ano como chave primária e último número atribuído. A reserva é confirmada com a transição da GMUD. |
 
 As tabelas filhas são excluídas em cascata com a GMUD. As referências a `Usuarios` (solicitante, responsável técnico, aprovador, executor, validador, quem registrou passos, comunicações e ocorrências e autor do histórico), a `Departamentos` e à GMUD de origem usam `Restrict`: um departamento citado em ocorrência de GMUD não pode ser excluído, e o caso de uso responde `409` antes de chegar ao banco. Os IDs são gerados pelo domínio (`ValueGeneratedNever`), o que permite ao EF inserir as linhas filhas novas de uma GMUD já carregada. As colunas de data guardam UTC.
 

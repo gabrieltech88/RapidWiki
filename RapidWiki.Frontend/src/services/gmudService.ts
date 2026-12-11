@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { api } from "@/api/api";
+import { downloadBlob, getDownloadFileName } from "@/lib/download";
 
 import type {
     GmudDetalhe,
@@ -176,3 +177,16 @@ export const encerrarExecucaoGmud = (id: string, fimReal: string, resultado: Res
 
 export const registrarOcorrenciaGmud = (id: string, tipo: TipoOcorrencia, descricao: string, departamentoId: string | null) =>
     post(`${id}/ocorrencias`, { tipo, descricao, departamentoId }, "Não foi possível registrar a ocorrência.");
+
+export async function downloadGmudPdf(id: string, signal: AbortSignal): Promise<void> {
+    const response = await api.get<Blob>(BASE + "/" + encodeURIComponent(id) + "/pdf", {
+        responseType: "blob",
+        signal,
+    });
+
+    if (response.data.type !== "application/pdf" || response.data.size === 0) {
+        throw new Error("A API não retornou um PDF válido.");
+    }
+
+    downloadBlob(response.data, getDownloadFileName(response.headers["content-disposition"], "gmud.pdf"));
+}

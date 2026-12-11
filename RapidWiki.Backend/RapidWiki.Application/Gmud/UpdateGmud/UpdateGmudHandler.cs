@@ -9,14 +9,12 @@ public class UpdateGmudHandler : IRequestHandler<UpdateGmudRequest, Guid>
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
     private readonly IUsuarioRepository _usuarioRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUsuarioRepository usuarioRepository, IUnitOfWork unitOfWork)
+    public UpdateGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUsuarioRepository usuarioRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
         _usuarioRepository = usuarioRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(UpdateGmudRequest request, CancellationToken cancellationToken)
@@ -28,7 +26,7 @@ public class UpdateGmudHandler : IRequestHandler<UpdateGmudRequest, Guid>
 
         gmud.Atualizar(_currentUser.Id, dados);
 
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return gmud.Id;
     }

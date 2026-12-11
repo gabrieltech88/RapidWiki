@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RapidWiki.Domain\RapidWiki.Domain.csproj" />
+    <ProjectReference Include="..\RapidWiki.Api\RapidWiki.Api.csproj" />
   </ItemGroup>
 
 </Project>

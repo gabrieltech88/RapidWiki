@@ -12,18 +12,15 @@ public class RegistrarComunicacaoGmudHandler : IRequestHandler<RegistrarComunica
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
     private readonly IUsuarioRepository _usuarioRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
     public RegistrarComunicacaoGmudHandler(
         ICurrentUser currentUser,
         IGmudRepository gmudRepository,
-        IUsuarioRepository usuarioRepository,
-        IUnitOfWork unitOfWork)
+        IUsuarioRepository usuarioRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
         _usuarioRepository = usuarioRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(RegistrarComunicacaoGmudRequest request, CancellationToken cancellationToken)
@@ -33,7 +30,7 @@ public class RegistrarComunicacaoGmudHandler : IRequestHandler<RegistrarComunica
 
         gmud.RegistrarEnvioComunicacao(ator, request.ComunicacaoId, request.Enviada);
 
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return gmud.Id;
     }

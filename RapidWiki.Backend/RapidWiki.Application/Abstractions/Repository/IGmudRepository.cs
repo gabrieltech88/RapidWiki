@@ -14,7 +14,16 @@ public interface IGmudRepository
 
     Task<GetGmudsResult> GetPagedAsync(GetGmudsRequest filtro, CancellationToken cancellationToken = default);
 
-    Task<string?> GetUltimoCodigoAsync(int ano, CancellationToken cancellationToken = default);
+    Task SalvarAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Serializa as decisões coletivas e as transições que atribuem código. A transição
+    /// recebe o agregado carregado após o bloqueio e é confirmada na mesma transação.
+    /// </summary>
+    Task<Guid> ConfirmarTransicaoAsync(
+        Guid id, Func<Gmud, Task> transicao, CancellationToken cancellationToken);
+
+    Task<long> ReservarNumeroAsync(int ano, CancellationToken cancellationToken);
 
     Task<bool> ExisteComDepartamentoAsync(Guid departamentoId, CancellationToken cancellationToken = default);
 

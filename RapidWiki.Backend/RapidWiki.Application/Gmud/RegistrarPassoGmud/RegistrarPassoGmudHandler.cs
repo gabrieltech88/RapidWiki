@@ -12,18 +12,15 @@ public class RegistrarPassoGmudHandler : IRequestHandler<RegistrarPassoGmudReque
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
     private readonly IUsuarioRepository _usuarioRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
     public RegistrarPassoGmudHandler(
         ICurrentUser currentUser,
         IGmudRepository gmudRepository,
-        IUsuarioRepository usuarioRepository,
-        IUnitOfWork unitOfWork)
+        IUsuarioRepository usuarioRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
         _usuarioRepository = usuarioRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(RegistrarPassoGmudRequest request, CancellationToken cancellationToken)
@@ -33,7 +30,7 @@ public class RegistrarPassoGmudHandler : IRequestHandler<RegistrarPassoGmudReque
 
         gmud.RegistrarStatusPasso(ator, request.PassoId, request.Status);
 
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return gmud.Id;
     }

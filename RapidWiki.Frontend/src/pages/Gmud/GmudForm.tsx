@@ -1,3 +1,4 @@
+import { DateTimePicker } from "@/components/DateTimePicker/DateTimePicker";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -46,7 +47,7 @@ interface ComunicacaoForm {
     momento: MomentoComunicacao | "";
 }
 
-/** Estado editável: datas no formato do input datetime-local e números como texto. */
+/** Estado editável: datas em horário local (AAAA-MM-DDTHH:mm) e números como texto. */
 interface FormState {
     titulo: string;
     tipo: TipoGmud;
@@ -561,6 +562,12 @@ export function GmudForm() {
             return;
         }
 
+        const dataInvalida = event.currentTarget.querySelector<HTMLInputElement>("input[data-date-time]:invalid");
+        if (dataInvalida) {
+            dataInvalida.reportValidity();
+            return;
+        }
+
         if (!form.titulo.trim()) {
             setErro("Informe o título da GMUD.");
             return;
@@ -917,22 +924,26 @@ export function GmudForm() {
                 </Secao>
 
                 <Secao titulo="Janela" dica="Horários no seu fuso. O deadline é o limite para tudo estar de volta ao normal.">
-                    <div className={styles.grid4}>
+                    <div className={styles.dateFields}>
                         <div className={styles.field}>
                             <label htmlFor="inicio">Início previsto</label>
-                            <input id="inicio" type="datetime-local" value={form.inicioPrevisto} onChange={(event) => alterar("inicioPrevisto", event.target.value)} />
+                            <DateTimePicker id="inicio" label="Início previsto" value={form.inicioPrevisto}
+                                onChange={(value) => alterar("inicioPrevisto", value)} disabled={salvando} />
                         </div>
                         <div className={styles.field}>
                             <label htmlFor="fim">Fim previsto</label>
-                            <input id="fim" type="datetime-local" value={form.fimPrevisto} onChange={(event) => alterar("fimPrevisto", event.target.value)} />
+                            <DateTimePicker id="fim" label="Fim previsto" value={form.fimPrevisto}
+                                onChange={(value) => alterar("fimPrevisto", value)} disabled={salvando} />
                         </div>
                         <div className={styles.field}>
                             <label htmlFor="deadline">Deadline</label>
-                            <input id="deadline" type="datetime-local" value={form.deadline} onChange={(event) => alterar("deadline", event.target.value)} />
+                            <DateTimePicker id="deadline" label="Deadline" value={form.deadline}
+                                onChange={(value) => alterar("deadline", value)} disabled={salvando} />
                         </div>
                         <div className={styles.field}>
                             <label htmlFor="dataAlternativa">Data alternativa (backup)</label>
-                            <input id="dataAlternativa" type="datetime-local" value={form.dataAlternativa} onChange={(event) => alterar("dataAlternativa", event.target.value)} />
+                            <DateTimePicker id="dataAlternativa" label="Data alternativa (backup)" value={form.dataAlternativa}
+                                onChange={(value) => alterar("dataAlternativa", value)} disabled={salvando} />
                             <span className={styles.fieldHint}>Já agendada e comunicada, caso a mudança não ocorra no início previsto. Opcional.</span>
                         </div>
                     </div>
@@ -950,7 +961,8 @@ export function GmudForm() {
                             </div>
                             <div className={styles.field}>
                                 <label htmlFor="backupEm">Backup de dados em</label>
-                                <input id="backupEm" type="datetime-local" value={form.backupEm} onChange={(event) => alterar("backupEm", event.target.value)} />
+                                <DateTimePicker id="backupEm" label="Backup de dados em" value={form.backupEm}
+                                    onChange={(value) => alterar("backupEm", value)} disabled={salvando} />
                             </div>
                         </div>
                     )}

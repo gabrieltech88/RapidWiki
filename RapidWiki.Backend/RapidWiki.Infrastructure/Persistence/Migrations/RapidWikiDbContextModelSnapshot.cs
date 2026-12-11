@@ -491,6 +491,10 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("varchar(120)");
 
+                    b.Property<long>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AprovadorId");
@@ -946,6 +950,19 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Usuarios");
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.GmudSequencia", b =>
+                {
+                    b.Property<int>("Ano")
+                        .HasColumnType("int");
+
+                    b.Property<long>("UltimoNumero")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Ano");
+
+                    b.ToTable("GmudSequencias", (string)null);
                 });
 
             modelBuilder.Entity("ArquivoDepartamento", b =>

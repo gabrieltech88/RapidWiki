@@ -24,10 +24,10 @@ Prefixo `/app/v1/auth`. Todas estas rotas exigem `Admin`.
 | --- | --- | --- |
 | `GET /get_users` | Query `page` (padrão 1), `search` opcional por nome | `200`, página de usuários |
 | `POST /create_user` | `{nome, email, password, departamentoIds, role, gerente}` | `201`, `{id}` |
-| `PUT /update_user` | `{id, nome, email, departamentosIds, role, gerente}` | `200`, GUID do usuário como string |
+| `PUT /update_user` | `{id, nome, email, departamentosIds, role, gerente?}` | `200`, GUID do usuário como string |
 | `PUT /update_user_status` | `{id, ativo}` | `204` |
 
-O item de usuário contém `id`, `nome`, `email`, `role`, `ativo`, `gerente` e `departamentos`, com `{id, nome}` em cada vínculo. `gerente` (booleano, `false` quando omitido) marca quem aprova GMUD emergencial. A criação usa `departamentoIds` (array de GUIDs, vazio por padrão). A atualização usa `departamentosIds` (array de GUIDs com pelo menos um departamento).
+O item de usuário contém `id`, `nome`, `email`, `role`, `ativo`, `gerente` e `departamentos`, com `{id, nome}` em cada vínculo. `gerente` marca quem aprova GMUD emergencial. Na criação, o padrão é `false`. Na atualização, omitir o campo preserva o valor existente e enviar `true` ou `false` atribui ou remove a marca. A criação usa `departamentoIds` (array de GUIDs, vazio por padrão). A atualização usa `departamentosIds` (array de GUIDs com pelo menos um departamento).
 
 ## Departamentos
 
@@ -107,6 +107,7 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 | --- | --- | --- | --- |
 | `GET /get_gmuds` | Sessão | Query `page`, `search` (código ou título), `status`, `tipo`, `ambiente` (texto de `get_ambientes`), `de` e `ate` | `200`, página de GMUDs |
 | `GET /get_gmud_by_id/{id}` | Sessão | GUID na rota | `200`, detalhe com regras e ações do usuário |
+| `GET /{id}/pdf` | Sessão com acesso ao detalhe | GUID na rota, qualquer status | `200`, PDF para download |
 | `GET /get_usuarios` | Gestor | — | `200`, lista de `{id, nome, gestor}` dos usuários ativos; `gestor` indica `Admin` ou `Editor`, quem pode ser validador |
 | `GET /get_ambientes` | Sessão | — | `200`, lista fixa de ambientes afetados (texto) |
 | `POST /create_gmud` | Gestor | Formulário da GMUD e `gmudOrigemId` opcional (GMUD concluída corrigida por esta) | `201`, GUID da GMUD como string |
@@ -126,6 +127,10 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 - O setor afetado da ocorrência usa `GET /app/v1/departamento/get_departamentos_para_procedimento` para gestores e `get_all_departamentos` para os demais usuários.
 - O período da lista seleciona janelas previstas que se sobrepõem a `de`–`ate`. GMUDs sem data prevista ficam fora quando o filtro é usado. A lista é ordenada pela última atualização e tem oito itens por página.
 - Datas são enviadas e devolvidas em ISO 8601 UTC (sufixo `Z`). Enums trafegam como texto.
+
+### Baixar PDF da GMUD
+
+O endpoint `GET /app/v1/gmud/{id}/pdf` reutiliza a consulta de detalhe e exporta os dados persistidos. A resposta usa `application/pdf`, `Content-Disposition: attachment` e `Cache-Control: no-store`. O nome segue o código da GMUD ou o padrão `GMUD-rascunho-{id}.pdf`. Uma GMUD inexistente retorna `404` e a indisponibilidade da geração retorna `503`.
 
 ### Formulário da GMUD
 
@@ -189,9 +194,10 @@ O item da lista contém `id`, `codigo`, `titulo`, `tipo`, `prioridade`, `status`
 
 | Código | Situação |
 | --- | --- |
-| `400` | Operação incompatível com o status, dado inválido (título acima de 120 caracteres, protocolo acima de 50, ambiente fora da lista, motivo vazio, Não de acordo sem motivo, comentário da execução vazio, ocorrência sem descrição ou fora do prazo), aprovação de gerente em GMUD normal ou já aprovada, correção de GMUD não concluída ou referência inexistente |
+| `400` | Operação incompatível com o status, valor de enum desconhecido ou outro dado inválido (título acima de 120 caracteres, protocolo acima de 50, ambiente fora da lista, motivo vazio, Não de acordo sem motivo, comentário da execução vazio, ocorrência sem descrição ou fora do prazo), aprovação de gerente em GMUD normal ou já aprovada, correção de GMUD não concluída ou referência inexistente |
 | `403` | Perfil insuficiente, usuário que não é validador apontado (inclusive solicitante e quem executa), aprovação sem a marca de gerente ou usuário sem vínculo com a operação na GMUD |
 | `404` | GMUD inexistente |
+| `409` | Conflito de concorrência ao gravar uma alteração. Atualize a página e repita a operação se ainda for aplicável. |
 | `422` | Regra de bloqueio em erro. O Problem Details traz `detail` com as pendências e a extensão `regras` com todas as regras avaliadas |
 
 ```json
@@ -217,7 +223,7 @@ As listas paginadas usam `page` a partir de 1, a API normaliza valores inferiore
 | `401` | Challenge de autenticação em endpoint protegido sem sessão válida |
 | `403` | Perfil insuficiente ou `UnauthorizedAccessException` tratada em `Program.cs`, incluindo credenciais inválidas e conta desativada no login |
 | `404` | Resposta explícita de imagem ou arquivo indisponível, GMUD inexistente ou rota não encontrada, inclusive se uma restrição `:guid` não corresponder |
-| `409` | `ConflictException`, usada ao excluir um departamento que aparece em GMUDs |
+| `409` | `ConflictException`, usada em conflitos de gravação da GMUD e ao excluir um departamento que aparece em GMUDs |
 | `422` | Regra de bloqueio da GMUD em erro |
 | `500` | Falha não tratada pelo pipeline como erro de cliente |
 

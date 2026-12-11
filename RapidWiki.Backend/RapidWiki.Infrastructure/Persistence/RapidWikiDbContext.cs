@@ -94,6 +94,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
         modelBuilder.Entity<Gmud>(gmud =>
         {
             gmud.Property(g => g.Id).ValueGeneratedNever();
+            gmud.Property(g => g.Versao).IsConcurrencyToken();
             gmud.Property(g => g.Codigo).HasMaxLength(20);
             gmud.HasIndex(g => g.Codigo).IsUnique();
             gmud.Property(g => g.Titulo).HasMaxLength(Gmud.TituloTamanhoMaximo).IsRequired();
@@ -115,6 +116,13 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             gmud.HasMany(g => g.Historico).WithOne().HasForeignKey(h => h.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Ocorrencias).WithOne().HasForeignKey(o => o.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasOne(g => g.GmudOrigem).WithMany(g => g.Correcoes).HasForeignKey(g => g.GmudOrigemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GmudSequencia>(sequencia =>
+        {
+            sequencia.ToTable("GmudSequencias");
+            sequencia.HasKey(s => s.Ano);
+            sequencia.Property(s => s.Ano).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<GmudExecutor>(executor =>

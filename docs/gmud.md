@@ -14,7 +14,8 @@ O módulo é uma versão enxuta do briefing original de GMUD. Foram mantidos a j
 | 4 | Execução, validação da execução, ocorrências, correção e histórico na tela de detalhe | Concluída |
 | 5 | Revisão do fluxo: validação sem gestor, validação da execução, gerente para a emergencial, prioridade, risco da não implementação, protocolos IXC e ambientes afetados | Concluída |
 | 6 | Validadores e executores apontados na GMUD no lugar dos setores impactados, risco da execução, possível impacto em clientes com observação, duração em blocos de 30 minutos, data alternativa e remoção do rollback e da mitigação | Concluída |
-| Depois | PDF, anexos, alerta de janelas sobrepostas, notificações por e-mail e indicadores | Fora do escopo atual |
+| Exportação | PDF individual disponível no detalhe da GMUD | Concluída |
+| Depois | Anexos, alerta de janelas sobrepostas, notificações por e-mail e indicadores | Fora do escopo atual |
 
 ### Pontos em aberto
 
@@ -116,7 +117,7 @@ Quando um problema exige uma nova mudança planejada, um `Editor` ou `Admin` cri
 
 Toda transição, edição, validação e comentário fica no histórico com usuário, papel, data e hora, status anterior, status novo e comentário (motivo, posição ou parecer).
 
-O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `America/Sao_Paulo`, e só é atribuído no envio (ou no início da execução da emergencial). O índice único da coluna impede códigos repetidos; dois envios no mesmo instante podem fazer um deles falhar e precisar ser repetido. Um rascunho que nunca foi enviado não consome número e pode ser excluído. Depois do primeiro envio, a GMUD só pode ser cancelada.
+O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `America/Sao_Paulo`, e só é atribuído no envio (ou no início da execução da emergencial). O MySQL serializa a reserva pelo ano em GmudSequencias. A reserva, a mudança de status e o histórico são confirmados na mesma transação. A migration inicializa cada ano pelo maior número já atribuído. O índice único do código continua protegendo a unicidade. Um rascunho que nunca foi enviado não consome número e pode ser excluído. Depois do primeiro envio, a GMUD só pode ser cancelada.
 
 ## Campos
 
@@ -165,6 +166,10 @@ Quem pode validar ou comentar não é uma regra do painel: a recusa vem como `40
 
 Outras recusas geram `GmudOperacaoInvalidaException`: status incompatível com a operação, título acima de 120 caracteres, protocolo acima de 50 caracteres, ambiente fora da lista, motivo de cancelamento vazio, Não de acordo sem motivo, comentário da execução vazio, aprovação de gerente em GMUD normal ou já aprovada, ocorrência sem descrição ou fora do prazo, correção de GMUD não concluída e, ao salvar, responsável técnico ou executor inativo e validador inativo ou sem perfil `Editor`/`Admin`.
 
+## Exportação PDF
+
+Na página de detalhes, **Exportar PDF** baixa a GMUD em qualquer status, conforme a permissão de leitura. A API consulta os dados persistidos e monta um documento A4 com a identidade da Rapid Fibra, texto selecionável, tabelas com cabeçalhos repetidos e páginas numeradas. As datas usam o horário de Brasília. O arquivo usa o código da GMUD. Rascunhos sem código usam o identificador no nome do arquivo.
+
 ## Código e persistência
 
 | Camada | Onde |
@@ -175,7 +180,7 @@ Outras recusas geram `GmudOperacaoInvalidaException`: status incompatível com a
 | Infrastructure | [`GmudRepository`](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/Repositories/GmudRepository.cs), mapeamento em `ConfigurarGmud` no [`RapidWikiDbContext`](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/RapidWikiDbContext.cs) e migration `AddGmud` |
 | Testes | [`RapidWiki.Tests/Gmuds/`](../RapidWiki.Backend/RapidWiki.Tests/Gmuds/): um caso que passa e um que falha para cada regra, além do fluxo de status, das permissões de validador, executor e gerente, das ocorrências, das correções e das ações exibidas (`GmudAcoes`) |
 
-`Gmud` é o único ponto de mudança de status. Seus métodos (`Enviar`, `RegistrarValidacao`, `Cancelar`, `IniciarExecucao`, `EncerrarExecucao`, `RegistrarAvaliacao`, `AprovarEmergencial`, `Atualizar`, `RegistrarOcorrencia`) conferem o status atual, o usuário, os prazos e as regras antes de alterar a entidade. Os casos de uso não alteram o status diretamente. Ao editar, as listas filhas (executores, validadores, passos e comunicações) são substituídas pelos dados recebidos.
+`Gmud` é o único ponto de mudança de status. Seus métodos (`Enviar`, `RegistrarValidacao`, `Cancelar`, `IniciarExecucao`, `EncerrarExecucao`, `RegistrarAvaliacao`, `AprovarEmergencial`, `Atualizar`, `RegistrarOcorrencia`) conferem o status atual, o usuário, os prazos e as regras antes de alterar a entidade. Os casos de uso não alteram o status diretamente. A versão da GMUD é um token de concorrência do EF Core e avança também com alterações nas coleções. Validação, avaliação e aprovação emergencial carregam a GMUD sob bloqueio de linha para que cada decisão considere o que a anterior confirmou. O conflito de gravação retorna HTTP 409 e pede que o usuário atualize a página. Ao editar, as listas filhas (executores, validadores, passos e comunicações) são substituídas pelos dados recebidos.
 
 As operações que dependem de quem age recebem um [`AtorGmud`](../RapidWiki.Backend/RapidWiki.Domain/Gmuds/AtorGmud.cs): id, perfil `Editor`/`Admin` (da sessão) e marca de gerente (do cadastro). A aplicação monta o ator a cada requisição, então a marca de gerente vale na hora; mudança de perfil vale no próximo login, como no resto da wiki.
 

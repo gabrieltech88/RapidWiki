@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +9,8 @@ using RapidWiki.Application.CreateGmud;
 using RapidWiki.Application.DeleteGmud;
 using RapidWiki.Application.EncerrarExecucaoGmud;
 using RapidWiki.Application.EnviarGmud;
+using RapidWiki.Application.Exceptions;
+using RapidWiki.Application.ExportarGmudPdf;
 using RapidWiki.Application.GetAmbientesGmud;
 using RapidWiki.Application.GetGmudById;
 using RapidWiki.Application.GetGmuds;
@@ -53,6 +56,25 @@ public class GmudController : ControllerBase
     public async Task<IActionResult> GetGmudById(Guid id)
     {
         return Ok(await _sender.Send(new GetGmudByIdRequest(id)));
+    }
+
+    [Authorize]
+    [HttpGet("{id:guid}/pdf")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ExportarPdf(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _sender.Send(new ExportarGmudPdfRequest(id), cancellationToken);
+            return File(result.Content, "application/pdf", result.FileName);
+        }
+        catch (ProcedurePdfUnavailableException exception)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: exception.Message);
+        }
     }
 
     [Authorize(Roles = Gestores)]
@@ -176,15 +198,18 @@ public class GmudController : ControllerBase
 
     public record MotivoBody(string? Motivo);
 
-    public record StatusPassoBody(StatusPassoGmud Status);
+    public record StatusPassoBody([EnumDataType(typeof(StatusPassoGmud))] StatusPassoGmud Status);
 
     public record ComunicacaoBody(bool Enviada);
 
-    public record ValidacaoBody(StatusValidacao Status, string? Observacao);
+    public record ValidacaoBody([EnumDataType(typeof(StatusValidacao))] StatusValidacao Status, string? Observacao);
 
-    public record OcorrenciaBody(TipoOcorrencia Tipo, string? Descricao, Guid? DepartamentoId);
+    public record OcorrenciaBody([EnumDataType(typeof(TipoOcorrencia))] TipoOcorrencia Tipo, string? Descricao, Guid? DepartamentoId);
 
-    public record AvaliacaoBody(StatusAvaliacao Status, string? Comentario);
+    public record AvaliacaoBody([EnumDataType(typeof(StatusAvaliacao))] StatusAvaliacao Status, string? Comentario);
 
-    public record EncerramentoBody(DateTime? FimReal, ResultadoGmud? Resultado, string? Observacoes);
+    public record EncerramentoBody(
+        DateTime? FimReal,
+        [EnumDataType(typeof(ResultadoGmud))] ResultadoGmud? Resultado,
+        string? Observacoes);
 }

@@ -1,3 +1,4 @@
+import { DateTimePicker } from "@/components/DateTimePicker/DateTimePicker";
 import { Dialog } from "@base-ui/react/dialog";
 import clsx from "clsx";
 import {
@@ -66,6 +67,7 @@ import type {
 } from "@/types/Gmud";
 
 import styles from "./Gmud.module.css";
+import { GmudPdfButton } from "./GmudPdfButton";
 import { Carregando, GmudBadges, RegrasLista, StatusBadge } from "./GmudParts";
 
 type Dialogo =
@@ -488,6 +490,7 @@ export function GmudDetail() {
             </header>
 
             <div className={`${styles.actions} ${styles.actionsBar}`}>
+                <GmudPdfButton key={gmud.id} id={gmud.id} />
                 {acoes.podeEditar && (
                     <Link to={`/gmuds/${gmud.id}/editar`} className={styles.button}>
                         <Pencil size={14} aria-hidden="true" /> Editar
@@ -875,7 +878,8 @@ export function GmudDetail() {
                                             <div className={styles.grid2}>
                                                 <div className={styles.field}>
                                                     <label htmlFor="fimReal">Fim real</label>
-                                                    <input id="fimReal" type="datetime-local" value={fimReal} onChange={(event) => setFimReal(event.target.value)} />
+                                                    <DateTimePicker id="fimReal" label="Fim real" value={fimReal}
+                                                        onChange={setFimReal} required disabled={ocupado} />
                                                 </div>
                                                 <div className={styles.field}>
                                                     <label htmlFor="resultado">Resultado</label>

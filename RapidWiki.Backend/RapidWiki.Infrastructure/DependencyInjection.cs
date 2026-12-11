@@ -12,6 +12,7 @@ using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Infrastructure.Persistence.Repositories;
 using RapidWiki.Infrastructure.Services;
 using RapidWiki.Infrastructure.Services.ProcedurePdf;
+using RapidWiki.Infrastructure.Services.GmudPdf;
 using RapidWiki.Infrastructure.Services.MindMapExport;
 using RapidWiki.Application.MapasMentais;
 using RapidWiki.Infrastructure.Storage;
@@ -66,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IImageStorageService, ImageStorageService>();
         services.AddScoped<IProcedurePdfService, ProcedurePdfService>();
+        services.AddScoped<IGmudPdfService, GmudPdfService>();
         services.AddScoped<IMapaMentalExportService, MindMapExportService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IAuthService, AuthenticationService>();

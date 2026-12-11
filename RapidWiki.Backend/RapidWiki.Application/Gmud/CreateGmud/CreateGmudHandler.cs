@@ -10,14 +10,12 @@ public class CreateGmudHandler : IRequestHandler<CreateGmudRequest, Guid>
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
     private readonly IUsuarioRepository _usuarioRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public CreateGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUsuarioRepository usuarioRepository, IUnitOfWork unitOfWork)
+    public CreateGmudHandler(ICurrentUser currentUser, IGmudRepository gmudRepository, IUsuarioRepository usuarioRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
         _usuarioRepository = usuarioRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(CreateGmudRequest request, CancellationToken cancellationToken)
@@ -33,7 +31,7 @@ public class CreateGmudHandler : IRequestHandler<CreateGmudRequest, Guid>
         var gmud = new GmudEntity(_currentUser.Id, dados, origem);
 
         await _gmudRepository.AddAsync(gmud, cancellationToken);
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return gmud.Id;
     }

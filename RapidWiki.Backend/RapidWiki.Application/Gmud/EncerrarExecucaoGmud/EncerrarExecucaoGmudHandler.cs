@@ -12,18 +12,15 @@ public class EncerrarExecucaoGmudHandler : IRequestHandler<EncerrarExecucaoGmudR
     private readonly ICurrentUser _currentUser;
     private readonly IGmudRepository _gmudRepository;
     private readonly IUsuarioRepository _usuarioRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
     public EncerrarExecucaoGmudHandler(
         ICurrentUser currentUser,
         IGmudRepository gmudRepository,
-        IUsuarioRepository usuarioRepository,
-        IUnitOfWork unitOfWork)
+        IUsuarioRepository usuarioRepository)
     {
         _currentUser = currentUser;
         _gmudRepository = gmudRepository;
         _usuarioRepository = usuarioRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<Guid> Handle(EncerrarExecucaoGmudRequest request, CancellationToken cancellationToken)
@@ -33,7 +30,7 @@ public class EncerrarExecucaoGmudHandler : IRequestHandler<EncerrarExecucaoGmudR
 
         gmud.EncerrarExecucao(ator, request.FimReal, request.Resultado, request.Observacoes);
 
-        await _unitOfWork.SaveChangesAsync();
+        await _gmudRepository.SalvarAsync(cancellationToken);
 
         return gmud.Id;
     }

@@ -25,6 +25,7 @@ public class Gmud
     public const int PrazoOcorrenciasDias = 10;
 
     public Guid Id { get; private set; }
+    public long Versao { get; private set; }
     public string? Codigo { get; private set; }
     public string Titulo { get; private set; } = string.Empty;
     public TipoGmud Tipo { get; private set; }
@@ -246,7 +247,7 @@ public class Gmud
                 $"A validação é registrada enquanto a GMUD está em validação. Status atual: {GmudTextos.Status(Status)}.");
         }
 
-        if (status == StatusValidacao.Pendente)
+        if (status is not (StatusValidacao.DeAcordo or StatusValidacao.NaoDeAcordo))
         {
             throw new GmudOperacaoInvalidaException("Escolha De acordo ou Não de acordo.");
         }
@@ -263,7 +264,7 @@ public class Gmud
         var posicao = status == StatusValidacao.DeAcordo ? "De acordo" : "Não de acordo";
         RegistrarHistorico(ator.Id, PapelGmud.Validador, AcaoGmud.ValidacaoRegistrada, Status,
             texto.Length == 0 ? posicao : $"{posicao}: {texto}");
-        AtualizadoEm = DateTime.UtcNow;
+        MarcarAlteracao();
 
         if (status == StatusValidacao.NaoDeAcordo)
         {
@@ -323,11 +324,14 @@ public class Gmud
             "Somente o responsável técnico ou um executor registra o status dos passos.");
         ExigirStatus("registrar o status de um passo", StatusGmud.EmExecucao);
 
+        if (!Enum.IsDefined(status))
+            throw new GmudOperacaoInvalidaException("Informe um status de passo válido.");
+
         var passo = Passos.FirstOrDefault(p => p.Id == passoId)
             ?? throw new GmudOperacaoInvalidaException("Passo não encontrado nesta GMUD.");
 
         passo.RegistrarStatus(status, ator.Id);
-        AtualizadoEm = DateTime.UtcNow;
+        MarcarAlteracao();
     }
 
     public void RegistrarEnvioComunicacao(AtorGmud ator, Guid comunicacaoId, bool enviada)
@@ -340,7 +344,7 @@ public class Gmud
             ?? throw new GmudOperacaoInvalidaException("Comunicação não encontrada nesta GMUD.");
 
         comunicacao.RegistrarEnvio(enviada, ator.Id);
-        AtualizadoEm = DateTime.UtcNow;
+        MarcarAlteracao();
     }
 
     /// <summary>
@@ -351,6 +355,9 @@ public class Gmud
         ExigirUsuario(PodeOperarExecucao(ator),
             "Somente o responsável técnico ou um executor pode encerrar a execução.");
         ExigirStatus("encerrar a execução", StatusGmud.EmExecucao);
+
+        if (resultado is { } valor && !Enum.IsDefined(valor))
+            throw new GmudOperacaoInvalidaException("Informe um resultado de execução válido.");
 
         FimReal = ParaUtc(fimReal);
         Resultado = resultado;
@@ -375,7 +382,7 @@ public class Gmud
                 $"A execução é avaliada depois de encerrada. Status atual: {GmudTextos.Status(Status)}.");
         }
 
-        if (status == StatusAvaliacao.Pendente)
+        if (status is not (StatusAvaliacao.SemRessalvas or StatusAvaliacao.ComRessalvas))
         {
             throw new GmudOperacaoInvalidaException("Escolha Sem ressalvas ou Com ressalvas.");
         }
@@ -391,7 +398,7 @@ public class Gmud
 
         var posicao = status == StatusAvaliacao.SemRessalvas ? "Sem ressalvas" : "Com ressalvas";
         RegistrarHistorico(ator.Id, PapelGmud.Validador, AcaoGmud.AvaliacaoRegistrada, Status, $"{posicao}: {texto}");
-        AtualizadoEm = DateTime.UtcNow;
+        MarcarAlteracao();
 
         ConcluirSePronta(ator.Id, PapelGmud.Validador);
     }
@@ -425,7 +432,7 @@ public class Gmud
 
         RegistrarHistorico(ator.Id, PapelGmud.Gerente, AcaoGmud.Aprovada, Status,
             ParecerAprovacao ?? "Aprovação posterior da GMUD emergencial.");
-        AtualizadoEm = DateTime.UtcNow;
+        MarcarAlteracao();
 
         ConcluirSePronta(ator.Id, PapelGmud.Gerente);
     }
@@ -454,8 +461,12 @@ public class Gmud
             throw new GmudOperacaoInvalidaException("Descreva a ocorrência.");
         }
 
+        if (!Enum.IsDefined(tipo))
+            throw new GmudOperacaoInvalidaException("Informe um tipo de ocorrência válido.");
+
         var ocorrencia = new GmudOcorrencia(usuarioId, tipo, texto, departamentoId);
         Ocorrencias.Add(ocorrencia);
+        Versao++;
 
         return ocorrencia;
     }
@@ -472,6 +483,17 @@ public class Gmud
         if (titulo.Length > TituloTamanhoMaximo)
         {
             throw new GmudOperacaoInvalidaException($"O título deve ter até {TituloTamanhoMaximo} caracteres.");
+        }
+
+        if (!Enum.IsDefined(dados.Tipo) || !Enum.IsDefined(dados.Prioridade) || !Enum.IsDefined(dados.Risco))
+            throw new GmudOperacaoInvalidaException("Informe tipo, prioridade e nível de risco válidos.");
+
+        foreach (var comunicacao in dados.Comunicacoes)
+        {
+            if (comunicacao is null ||
+                (comunicacao.Canal is { } canal && !Enum.IsDefined(canal)) ||
+                (comunicacao.Momento is { } momento && !Enum.IsDefined(momento)))
+                throw new GmudOperacaoInvalidaException("Informe um canal e um momento de comunicação válidos.");
         }
 
         Titulo = titulo;
@@ -538,7 +560,13 @@ public class Gmud
                 comunicacao.Momento));
         }
 
+        MarcarAlteracao();
+    }
+
+    private void MarcarAlteracao()
+    {
         AtualizadoEm = DateTime.UtcNow;
+        Versao++;
     }
 
     private void AtribuirCodigo(string proximoCodigo)
@@ -599,7 +627,7 @@ public class Gmud
     {
         var anterior = Status;
         Status = novoStatus;
-        AtualizadoEm = DateTime.UtcNow;
+        MarcarAlteracao();
         RegistrarHistorico(usuarioId, papel, acao, anterior, comentario);
     }
 

@@ -249,25 +249,62 @@
 
 .searchBox {
     position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
 }
 
-.searchBox svg {
+.searchIcon {
     position: absolute;
-    top: 50%;
-    left: 11px;
-    transform: translateY(-50%);
-    color: var(--color-text-muted);
+    inset-inline-start: 11px;
+    color: var(--color-text-secondary);
     pointer-events: none;
 }
 
-.searchBox input {
-    padding-left: 34px;
+.searchBox > input[type="search"] {
+    padding-inline: 35px 36px;
+}
+
+.searchBox > input::placeholder {
+    color: var(--color-text-secondary);
+    opacity: 1;
+}
+
+.searchBox > input::-webkit-search-cancel-button {
+    appearance: none;
+}
+
+.searchBox > input:hover {
+    border-color: var(--color-primary-border);
+}
+
+.clearSearch {
+    position: absolute;
+    inset-inline-end: 5px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.clearSearch:hover {
+    background: var(--color-background-tertiary);
+    color: var(--color-text-primary);
+}
+
+.clearSearch:focus-visible {
+    outline: 2px solid var(--color-primary);
 }
 
 .input,
 .filters input,
 .filters select,
-.periodFilters input,
 .field input,
 .field textarea,
 .field select {
@@ -285,8 +322,8 @@
         background-color 150ms ease;
 }
 
-.periodFilters input {
-    width: auto;
+.periodFilters > div {
+    width: min(100%, 180px);
 }
 
 .field textarea {
@@ -308,7 +345,6 @@
 .input:focus,
 .filters input:focus,
 .filters select:focus,
-.periodFilters input:focus,
 .field input:focus,
 .field textarea:focus,
 .field select:focus {
@@ -497,7 +533,8 @@ a.card:focus-visible {
 
 .grid2,
 .grid3,
-.grid4 {
+.grid4,
+.dateFields {
     display: grid;
     gap: var(--spacing-md);
 }
@@ -512,6 +549,10 @@ a.card:focus-visible {
 
 .grid4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dateFields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
 }
 
 .narrow {
@@ -1042,4 +1083,14 @@ a.card:focus-visible {
     .repeatIndex {
         text-align: left;
     }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .exportSpinner {
+        animation: exportSpin 0.8s linear infinite;
+    }
+}
+
+@keyframes exportSpin {
+    to { transform: rotate(360deg); }
 }
