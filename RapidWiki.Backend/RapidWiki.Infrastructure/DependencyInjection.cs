@@ -1,4 +1,8 @@
+using MailKit.Security;
 using Microsoft.AspNetCore.Http;
+using RapidWiki.Application.PasswordRecovery;
+using RapidWiki.Infrastructure.Services.Email;
+using RapidWiki.Infrastructure.Services.PasswordRecovery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -8,6 +12,9 @@ using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Infrastructure.Persistence.Repositories;
 using RapidWiki.Infrastructure.Services;
 using RapidWiki.Infrastructure.Services.ProcedurePdf;
+using RapidWiki.Infrastructure.Services.GmudPdf;
+using RapidWiki.Infrastructure.Services.MindMapExport;
+using RapidWiki.Application.MapasMentais;
 using RapidWiki.Infrastructure.Storage;
 
 namespace RapidWiki.Infrastructure;
@@ -24,9 +31,24 @@ public static class DependencyInjection
                 connectionString,
                 ServerVersion.AutoDetect(connectionString)));
 
-        services.AddIdentity<IdentityUser<Guid>, IdentityRole<Guid>>()
+        services.AddIdentity<IdentityUser<Guid>, IdentityRole<Guid>>(options =>
+            options.Tokens.PasswordResetTokenProvider = RecoveryTokenProvider.ProviderName)
             .AddEntityFrameworkStores<RapidWikiDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<RecoveryTokenProvider>(RecoveryTokenProvider.ProviderName);
+
+        services.AddOptions<SmtpOptions>().BindConfiguration("Smtp")
+            .Validate(options => options.SecurityMode == SecureSocketOptions.SslOnConnect &&
+                options.Port is > 0 and <= 65535 && options.Timeout is >= 1 and <= 60 &&
+                !string.IsNullOrWhiteSpace(options.Host) &&
+                (string.IsNullOrWhiteSpace(options.Password) || MimeKit.MailboxAddress.TryParse(options.FromAddress, out _)),
+                "Verifique as opções SMTP e mantenha SslOnConnect.")
+            .ValidateOnStart();
+        services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddScoped<IPasswordRecoveryIdentity, PasswordRecoveryIdentity>();
+        services.AddSingleton<PasswordRecoveryQueue>();
+        services.AddSingleton<IPasswordRecoveryQueue>(provider => provider.GetRequiredService<PasswordRecoveryQueue>());
+        services.AddHostedService<PasswordRecoveryWorker>();
 
         services.ConfigureApplicationCookie(options =>
         {
@@ -45,6 +67,8 @@ public static class DependencyInjection
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IImageStorageService, ImageStorageService>();
         services.AddScoped<IProcedurePdfService, ProcedurePdfService>();
+        services.AddScoped<IGmudPdfService, GmudPdfService>();
+        services.AddScoped<IMapaMentalExportService, MindMapExportService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IAuthService, AuthenticationService>();
         services.AddScoped<IArquivoStorageService, ArquivoStorageService>();
@@ -54,6 +78,8 @@ public static class DependencyInjection
         services.AddScoped<IProcedimentoRepository, ProcedimentoRepository>();
         services.AddScoped<IProcedimentoRascunhoRepository, ProcedimentoRascunhoRepository>();
         services.AddScoped<IArquivoRepository, ArquivoRepository>();
+        services.AddScoped<IMapaMentalRepository, MapaMentalRepository>();
+        services.AddScoped<IGmudRepository, GmudRepository>();
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DatabaseSeeder>();

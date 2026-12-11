@@ -7,5 +7,6 @@ public class UsuarioDto
     public string Email { get; init; } = string.Empty;
     public string Role { get; init; } = string.Empty;
     public bool Ativo { get; init; }
+    public bool Gerente { get; init; }
     public IReadOnlyCollection<DepartamentoDto> Departamentos { get; init; } = [];
 }

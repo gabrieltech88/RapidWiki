@@ -188,3 +188,35 @@
         font-size: 1.6rem;
     }
 }
+.recoveryLink, .forgotPasswordLink {
+    display: block;
+    width: fit-content;
+    color: var(--color-text-primary);
+    font-size: 0.85rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.recoveryLink { margin-top: var(--spacing-lg); }
+.forgotPasswordLink { align-self: flex-end; }
+
+.recoveryLink:focus-visible, .forgotPasswordLink:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+.recoveryHint {
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+}
+
+.recoveryNotice {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-background-secondary);
+    color: var(--color-text-primary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}

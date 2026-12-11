@@ -47,6 +47,7 @@ public class GetUsuariosHandler : IRequestHandler<GetUsuariosRequest, GetUsuario
                 Nome = usuario.Nome,
                 Email = identity.Email,
                 Ativo = identity.Ativo,
+                Gerente = usuario.Gerente,
                 Role = identity.Role,
                 Departamentos = usuario.Departamentos.Select(departamento => new DepartamentoDto
                 {

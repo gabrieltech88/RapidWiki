@@ -1,3 +1,6 @@
+import { DraftSections } from "@/components/DepartmentSections/DepartmentSections";
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import { useEffect, useState } from "react";
 
 import {
@@ -27,6 +30,7 @@ import styles from "./Drafts.module.css";
 
 
 export function Drafts() {
+    const notify = useToast();
     const { hasRole } = useAuth();
 
     const canViewDrafts =
@@ -105,6 +109,12 @@ export function Drafts() {
 
         try {
             await deleteDraft(draft.id);
+            notify({
+                type: "success",
+                message: draft.hasPublishedVersion
+                    ? "Revisão descartada com sucesso."
+                    : "Rascunho excluído com sucesso.",
+            });
 
             if (drafts.length === 1 && page > 1) {
                 setPage((current) => current - 1);
@@ -112,8 +122,13 @@ export function Drafts() {
                 setReloadKey((current) => current + 1);
             }
         } catch (error) {
-            console.error("Erro ao excluir rascunho:", error);
-            window.alert("Não foi possível excluir o rascunho.");
+            const message = getOperationError(
+                error,
+                draft.hasPublishedVersion
+                    ? "Não foi possível descartar a revisão."
+                    : "Não foi possível excluir o rascunho.",
+            );
+            if (message) notify({ type: "error", message });
         } finally {
             setDeletingId(null);
         }
@@ -146,6 +161,8 @@ export function Drafts() {
                 </p>
             </header>
 
+
+            <DraftSections active="procedures" />
 
             <div className={styles.sectionHeader}>
                 <span>

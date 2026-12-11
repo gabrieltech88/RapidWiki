@@ -31,22 +31,15 @@ export function AuthProvider({
 
 
     useEffect(() => {
-        async function loadCurrentUser() {
-            try {
-                const currentUser =
-                    await getCurrentUser();
-
-
-                setUser(currentUser);
-            } catch {
-                setUser(null);
-            } finally {
-                setIsLoading(false);
-            }
-        }
-
-        loadCurrentUser();
+        void getCurrentUser()
+            .catch(() => null)
+            .then(setUser)
+            .finally(() => setIsLoading(false));
     }, []);
+
+    async function refreshUser() {
+        setUser(await getCurrentUser().catch(() => null));
+    }
 
 
     async function login(
@@ -89,6 +82,7 @@ export function AuthProvider({
                     Boolean(user),
                 isLoading,
                 login,
+                refreshUser,
                 logout,
                 hasRole,
             }}

@@ -1,24 +1,29 @@
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
 import {
     Building2,
     ChevronDown,
     ChevronsUpDown,
+    ClipboardList,
     Files,
     FileText,
     Home,
     LogOut,
     Moon,
+    Network,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
+    PlusSquare,
     Settings,
     Sun,
     UserRound,
     X,
 } from "lucide-react";
 import { useState, type ReactElement } from "react";
-import { NavLink, useMatch } from "react-router";
+import { Link, NavLink, useMatch, useSearchParams } from "react-router";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tiptap-ui-primitive/tooltip";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -72,6 +77,7 @@ function SidebarLink({ to, label, icon, collapsed, onClick, legacyActive }: {
 
 function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () => void }) {
     const { user, isLoading, logout } = useAuth();
+    const notify = useToast();
     const { theme, toggleTheme } = useTheme();
 
     if (isLoading || !user) {
@@ -86,8 +92,9 @@ function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () 
         onClose?.();
         try {
             await logout();
-        } catch {
-            // O AuthProvider limpa a sessão local mesmo quando a API de logout falha.
+        } catch (error) {
+            const message = getOperationError(error, "Não foi possível encerrar a sessão no servidor.");
+            if (message) notify({ type: "error", message });
         }
     }
 
@@ -139,12 +146,20 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: Sideb
     const [selection, setSelection] = useState<{ routeId?: string; departmentId?: string }>();
     const activeDepartmentId = useMatch("/departments/:departmentId/*")?.params.departmentId;
     const legacyProcedures = useMatch("/departments/:departmentId");
+    const gmudRoute = useMatch("/gmuds/:gmudId/*");
+    const viewingGmud = Boolean(gmudRoute && gmudRoute.params.gmudId !== "nova");
     const expandedDepartmentId = selection && selection.routeId === activeDepartmentId
         ? selection.departmentId
         : activeDepartmentId;
     const departments = favorites.status === "ready" ? favorites.departments : [];
     const showFavorites = !collapsed && favoritesOpen;
-    const canWrite = hasRole("Admin") || hasRole("Editor");
+    const canUpload = hasRole("Admin");
+    const canWrite = canUpload || hasRole("Editor");
+    const mapRoute = useMatch("/mind-maps/:mapId/*");
+    const [search] = useSearchParams();
+    const department = activeDepartmentId ?? (mapRoute ? search.get("department") : null);
+    const createSearch = department ? `?${new URLSearchParams({ department })}` : "";
+    const uploadSearch = department ? `?${new URLSearchParams({ departmentId: department })}` : "";
     const collapseLabel = collapsed ? "Expandir barra lateral" : "Recolher barra lateral";
 
     function toggleFavorites() {
@@ -207,13 +222,27 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: Sideb
                     />
                     {canWrite && (
                         <>
-                            <SidebarLink
-                                to="/procedures/new"
-                                label="Novo procedimento"
-                                icon={<Plus size={17} aria-hidden="true" />}
-                                collapsed={collapsed}
-                                onClick={onClose}
-                            />
+                            <DropdownMenu.Root modal={false}>
+                                <DropdownMenu.Trigger className={styles.createTrigger} aria-label="Criar">
+                                    <Plus size={17} aria-hidden="true" />
+                                    <span className={styles.itemLabel}>Criar</span>
+                                    {!collapsed && <ChevronDown size={14} aria-hidden="true" />}
+                                </DropdownMenu.Trigger>
+                                <DropdownMenu.Portal>
+                                    <DropdownMenu.Content className={clsx(styles.accountMenu, styles.createMenu)}
+                                        side={collapsed ? "right" : "bottom"} align="start" sideOffset={6}>
+                                        {([
+                                            [`/procedures/new${createSearch}`, "Novo procedimento", FileText],
+                                            [`/mind-maps/new${createSearch}`, "Novo mapa mental", Network],
+                                            ...(canUpload ? [[`/arquivos/novo${uploadSearch}`, "Enviar arquivo", Files] as const] : []),
+                                        ] as const).map(([path, label, Icon]) =>
+                                            <DropdownMenu.Item key={label} className={styles.menuItem} asChild onSelect={onClose}>
+                                                <Link to={path}><Icon size={16} aria-hidden="true" />{label}</Link>
+                                            </DropdownMenu.Item>
+                                        )}
+                                    </DropdownMenu.Content>
+                                </DropdownMenu.Portal>
+                            </DropdownMenu.Root>
                             <SidebarLink
                                 to="/drafts"
                                 label="Rascunhos"
@@ -223,6 +252,27 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: Sideb
                             />
                         </>
                     )}
+                </div>
+
+                <div className={styles.section} role="group" aria-label="GMUD">
+                    <h2 className={styles.sectionTitle}>GMUD</h2>
+                    {canWrite && (
+                        <SidebarLink
+                            to="/gmuds/nova"
+                            label="Nova GMUD"
+                            icon={<PlusSquare size={17} aria-hidden="true" />}
+                            collapsed={collapsed}
+                            onClick={onClose}
+                        />
+                    )}
+                    <SidebarLink
+                        to="/gmuds"
+                        label="GMUDs"
+                        icon={<ClipboardList size={17} aria-hidden="true" />}
+                        collapsed={collapsed}
+                        onClick={onClose}
+                        legacyActive={viewingGmud}
+                    />
                 </div>
 
                 <div className={styles.favorites}>
@@ -288,6 +338,13 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: Sideb
                                                     collapsed={false}
                                                     onClick={onClose}
                                                     legacyActive={legacyProcedures?.params.departmentId === id}
+                                                />
+                                                <SidebarLink
+                                                    to={`${path}/mind-maps`}
+                                                    label="Mapas mentais"
+                                                    icon={<Network size={15} aria-hidden="true" />}
+                                                    collapsed={false}
+                                                    onClick={onClose}
                                                 />
                                                 <SidebarLink
                                                     to={`${path}/arquivos`}

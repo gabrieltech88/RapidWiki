@@ -1,3 +1,6 @@
+import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import {
     ChevronLeft,
     ChevronRight,
@@ -92,6 +95,7 @@ function formatDate(
 
 
 export function Arquivos() {
+    const notify = useToast();
     const {
         departmentId,
     } = useParams();
@@ -316,14 +320,8 @@ export function Arquivos() {
                 arquivo.name
             );
         } catch (error) {
-            console.error(
-                "Erro ao baixar arquivo:",
-                error
-            );
-
-            setError(
-                "Não foi possível baixar o arquivo."
-            );
+            const message = getOperationError(error, "Não foi possível baixar o arquivo.");
+            if (message) notify({ type: "error", message });
         } finally {
             setDownloadingId(
                 null
@@ -354,6 +352,7 @@ export function Arquivos() {
             await deleteArquivo(
                 arquivo.id
             );
+            notify({ type: "success", message: "Arquivo excluído com sucesso." });
 
             const isLastItemOnPage =
                 arquivos.length === 1;
@@ -397,14 +396,8 @@ export function Arquivos() {
                     )
             );
         } catch (error) {
-            console.error(
-                "Erro ao excluir arquivo:",
-                error
-            );
-
-            setError(
-                "Não foi possível excluir o arquivo."
-            );
+            const message = getOperationError(error, "Não foi possível excluir o arquivo.");
+            if (message) notify({ type: "error", message });
         } finally {
             setDeletingId(
                 null
@@ -516,6 +509,8 @@ export function Arquivos() {
                 )}
             </header>
 
+
+            <DepartmentSections departmentId={department.id} active="arquivos" />
 
             <div
                 className={

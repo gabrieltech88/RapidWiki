@@ -2,7 +2,7 @@
 
 ## Solução e dependências
 
-A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com target `net10.0`. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa QuestPDF 2026.6.0, Markdig 1.6.0 e AngleSharp 1.11.1. A direção das referências está em [Arquitetura](architecture.md).
+A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem cinco projetos com target `net10.0`: quatro da aplicação e o projeto de testes. A API usa ASP.NET Core e `Microsoft.AspNetCore.OpenApi` 10.0.11. A Application usa MediatR 14.2.0 e AutoMapper 16.3.0. A Infrastructure usa EF Core e a integração do Identity com EF na versão 9.0.19, além do Pomelo 9.0.0 e do MySqlConnector 2.6.2 para MySQL. A geração de PDF usa QuestPDF 2026.6.0, Markdig 1.6.0 e AngleSharp 1.11.1. Os testes usam xUnit 2.9.3, xunit.runner.visualstudio 3.1.4 e Microsoft.NET.Test.Sdk 17.14.1. A direção das referências está em [Arquitetura](architecture.md).
 
 ## Composição e responsabilidades
 
@@ -10,6 +10,18 @@ A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem quatro projetos com t
 - [Application](../RapidWiki.Backend/RapidWiki.Application/) agrupa casos de uso por área, como `Auth/`, `Usuario/`, `Departamento/`, `Procedimento/` e `Arquivo/`. Um `Request` descreve a operação e um `Handler` valida e coordena o caso de uso. DTOs e mapeamentos comuns ficam em `Common/`. As interfaces de repositórios, identidade e armazenamento ficam sob `Abstractions/`.
 - [Domain](../RapidWiki.Backend/RapidWiki.Domain/) contém as entidades e estados. Métodos como `Procedimento.Atualizar`, `ProcedimentoRascunho.Atualizar` e `Usuario.ConfirmarTrocaDeSenha` centralizam a atualização dos respectivos objetos.
 - [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
+
+## GMUD
+
+A entidade `Gmud` concentra o fluxo de status da gestão de mudanças. As regras de validação ficam em `RapidWiki.Domain/Gmuds/GmudRegras.cs`, uma função por regra, e são aplicadas pelos próprios métodos de transição da entidade. Uma regra em erro gera `GmudRegraException` com a lista de regras avaliadas. Status ou dados incompatíveis geram `GmudOperacaoInvalidaException`, e um usuário sem vínculo com a operação gera `UnauthorizedAccessException`. As operações que dependem de quem age (validar, comentar, executar, aprovar a emergencial) recebem um `AtorGmud` com o id, o perfil `Editor`/`Admin` e a marca de gerente do usuário; quem valida e quem executa é definido pelos validadores, responsável técnico e executores apontados na GMUD. O processo completo está em [GMUD](gmud.md).
+
+Os casos de uso ficam em `RapidWiki.Application/Gmud/`, um par Request e Handler por operação. Os handlers carregam a GMUD completa e chamam os métodos de transição do domínio. O `IGmudRepository` confirma as transições que dependem de decisões coletivas ou que reservam código em uma transação. As demais gravações usam o mesmo token de concorrência do agregado. O repositório converte conflito de versão ou de bloqueio em `ConflictException`, tratado como HTTP 409. `GmudSuporte` reúne o carregamento, a montagem do `AtorGmud` (perfil da sessão; marca de gerente do cadastro, lida a cada requisição), a conferência das pessoas (responsável técnico e executores ativos; validadores ativos com perfil `Editor` ou `Admin`) e a geração do próximo código no ano do fuso `America/Sao_Paulo`. `GmudMapper` monta o detalhe com as regras e as ações do usuário (`GmudAcoes`). O `GmudExceptionHandler` da API converte as exceções da GMUD em `400`, `404` e `422`.
+
+A exclusão de departamento recusa com `ConflictException` (`409`) um departamento que aparece em ocorrência de GMUD, para preservar o histórico.
+
+## Testes
+
+O projeto `RapidWiki.Tests` usa xUnit para testar o domínio e as operações da GMUD. Os testes de integração exigem `RAPIDWIKI_GMUD_TEST_MYSQL` com uma conexão de loopback e permissão para criar e excluir um schema de teste. Cada execução cria um schema exclusivo com prefixo `rapidwiki_gmud_test_` e aplica nele as migrations. Sem essa variável, somente os testes de integração são ignorados. Execute `dotnet test ./RapidWiki.Backend/RapidWiki.sln` na raiz do monorepo.
 
 ## Validação e erros
 
@@ -20,6 +32,13 @@ O binding usa controllers com `[ApiController]`. Os controllers também verifica
 Os handlers de favoritos usam `ICurrentUser` e o repositório de departamentos. A listagem e a inclusão reutilizam o filtro de acesso da listagem geral. Administradores têm acesso global e os demais perfis dependem dos vínculos em `UsuarioDepartamentos`. A remoção filtra pelo par usuário e departamento, inclusive após revogação de acesso.
 
 A inclusão usa a unidade de trabalho e trata a violação da chave composta como sucesso, inclusive em requisições simultâneas. A remoção usa uma operação direta do EF Core pelo par de chaves. Consulte os [contratos HTTP](api.md#departamentos) e o [modelo de dados](database.md#modelo-de-aplicação).
+
+## Mapas mentais
+
+A Application valida as precondições das operações colaborativas, projeta referências autorizadas para cada destinatário e persiste o rascunho com seu recibo. O Hub cuida do transporte e da sala temporária. Veja [Colaboração](mind-maps.md#colaboração-em-tempo-real).
+
+
+O módulo usa operações MediatR, escopo por departamento e uma revisão compartilhada por mapa. A publicação e as transições concorrentes estão em [Mapas mentais](mind-maps.md).
 
 ## Procedimentos e rascunhos
 
@@ -56,3 +75,13 @@ Cada processo aceita até duas exportações simultâneas. Há um prazo de 30 se
 O caso de uso de upload de arquivo grava em disco e depois salva os metadados. Em caso de falha tenta limpar o arquivo gerado. A exclusão de arquivo remove os bytes antes de excluir o registro. A listagem e o download aplicam o escopo de departamento para perfis sem acesso global. Consulte a [referência de endpoints de arquivos](api.md#imagens-e-arquivos).
 
 Para executar a API localmente, use [Desenvolvimento](development.md). Para gerar artefatos, use [Publicação](deployment.md).
+
+## Exportação de mapas mentais
+
+`ExportarMapaMentalHandler` solicita um snapshot autorizado pelo mesmo fluxo de consulta dos mapas. Para rascunhos, exige permissão de edição e a versão do agregado. A Infrastructure gera um SVG em memória, usando o catálogo de formas compartilhado com o frontend. O QuestPDF recebe esse SVG produzido internamente e reutiliza cabeçalho, rodapé e configuração de licença dos PDFs de procedimentos. O serviço de mapas aceita até duas gerações simultâneas por processo e aplica prazo cooperativo de 30 segundos. Consulte as [opções e limites](mind-maps.md#exportação-png-e-pdf).
+
+## E-mail e recuperação de senha
+
+A Application define os handlers MediatR de recuperação e a abstração `IEmailService`. A Infrastructure implementa a fila em memória, os templates HTML/texto e o transporte SMTP assíncrono. A dependência MailKit 5.1.0 usa MimeKit.Core 5.1.0, ambas MIT e com target `net10.0`. A mensagem incorpora a imagem institucional como recurso MIME. O serviço usa TLS em `SslOnConnect`, validação padrão de certificado e timeout de 15 segundos por padrão.
+
+SMTP ausente ou indisponível não impede a inicialização da API. A rotina de e-mail registra a classe da falha, mantendo endereços, credenciais, tokens e respostas do servidor SMTP fora dos logs. O worker processa um item por vez e a fila não oferece entrega garantida. Há uma tentativa de envio por item. Uma indisponibilidade do SMTP ou reinicialização pode exigir uma nova solicitação pela interface. A redefinição concluída no banco permanece válida se o aviso de segurança não puder ser entregue. [Configuração local](development.md#smtp-para-recuperação-de-senha)

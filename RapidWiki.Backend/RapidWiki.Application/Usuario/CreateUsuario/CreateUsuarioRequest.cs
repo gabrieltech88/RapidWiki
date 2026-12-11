@@ -12,5 +12,10 @@ namespace RapidWiki.Application.CreateUsuario
         public IEnumerable<Guid> DepartamentoIds { get; set; } = [];
         required public string Role { get; set; }
 
+        /// <summary>
+        /// Gerente da empresa: aprova GMUD emergencial.
+        /// </summary>
+        public bool Gerente { get; set; }
+
     }
 }

@@ -15,6 +15,7 @@ export interface AuthContextType {
         password: string
     ) => Promise<void>;
 
+    refreshUser: () => Promise<void>;
     logout: () => Promise<void>;
 
     hasRole: (

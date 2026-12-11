@@ -1,3 +1,5 @@
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import {
     useCallback,
     useEffect,
@@ -20,6 +22,7 @@ import {
     useBlocker,
     useNavigate,
     useParams,
+    useSearchParams,
 } from "react-router";
 
 import { Dialog } from "@base-ui/react/dialog";
@@ -72,11 +75,14 @@ function statusLabelToValue(
 
 export function ProcedureForm() {
     const { procedureId } = useParams();
-    return <ProcedureFormPage key={procedureId ?? "new"} procedureId={procedureId} />;
+    const [search] = useSearchParams();
+    const department = procedureId ? null : search.get("department");
+    return <ProcedureFormPage key={procedureId ?? `new-${department ?? ""}`} procedureId={procedureId} department={department} />;
 }
 
-function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
+function ProcedureFormPage({ procedureId, department }: { procedureId?: string; department: string | null }) {
     const navigate = useNavigate();
+    const notify = useToast();
 
     const { hasRole } = useAuth();
 
@@ -188,7 +194,9 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
                     departmentsData
                 );
 
-                let initialForm = EMPTY_FORM;
+                let initialForm = department && departmentsData.some(item => item.id === department)
+                    ? { ...EMPTY_FORM, departmentIds: [department] }
+                    : EMPTY_FORM;
                 if (procedureId) {
                     const procedure =
                         await getProcedureForEdit(
@@ -256,6 +264,7 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
         };
     }, [
         procedureId,
+        department,
         loadKey,
     ]);
 
@@ -386,6 +395,20 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
             return;
         }
 
+        let action = "atualizar o procedimento";
+        let success = "Procedimento atualizado com sucesso.";
+
+        if (form.status === 0) {
+            action = "salvar o rascunho";
+            success = "Rascunho salvo com sucesso.";
+        } else if (!procedureId) {
+            action = "criar o procedimento";
+            success = "Procedimento criado e publicado com sucesso.";
+        } else if (savedForm.status === 0) {
+            action = "publicar o procedimento";
+            success = "Procedimento publicado com sucesso.";
+        }
+
         setSaving(true);
         setError("");
 
@@ -405,6 +428,7 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
                     );
             }
 
+            notify({ type: "success", message: success });
             setSavedForm(form);
             setInitialEditorContent(form.content);
             navigatingAfterSave.current = true;
@@ -414,14 +438,11 @@ function ProcedureFormPage({ procedureId }: { procedureId?: string }) {
                 navigatingAfterSave.current = false;
             }
         } catch (error) {
-            console.error(
-                "Erro ao salvar procedimento:",
-                error
-            );
-
-            setError(
-                "Não foi possível salvar o procedimento."
-            );
+            const message = getOperationError(error, `Não foi possível ${action}.`);
+            if (message) {
+                setError(message);
+                notify({ type: "error", message });
+            }
         } finally {
             setSaving(false);
         }

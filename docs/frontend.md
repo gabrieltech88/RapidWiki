@@ -26,18 +26,26 @@ Sessão e tema usam React Context. Estado de tela e formulário usa hooks locais
 | `/departments` | Catálogo de departamentos acessíveis, com pesquisa por nome e filtros Todos e Favoritos |
 | `/departments/:departmentId`, `/departments/:departmentId/procedures` | Procedimentos do departamento |
 | `/procedures/:procedureId`, `/procedures/:procedureId/edit`, `/procedures/new` | Leitura, edição e criação |
-| `/drafts`, `/procedures/drafts` | Rascunhos |
+| `/drafts`, `/procedures/drafts` | Rascunhos de procedimentos |
+| `/drafts/mind-maps` | Rascunhos e revisões de mapas mentais |
+| `/departments/:departmentId/mind-maps` | Catálogo de mapas mentais do departamento |
+| `/mind-maps/new`, `/mind-maps/:mindMapId`, `/mind-maps/:mindMapId/edit` | Criação, leitura e edição de mapas mentais |
 | `/departments/:departmentId/arquivos`, `/arquivos/novo` | Lista de arquivos e envio |
 | `/documentation-standard` | Página do padrão de documentação |
 | `/admin` | Administração de usuários e departamentos |
+| `/gmuds` | Lista de GMUDs com busca e filtros por status, tipo, setor e período |
+| `/gmuds/nova`, `/gmuds/nova?origem=:id` | Nova GMUD e GMUD de correção (`Editor` e `Admin`) |
+| `/gmuds/:gmudId`, `/gmuds/:gmudId/editar` | Detalhe com aprovação, execução, conclusão, ocorrências e histórico; edição |
 
 `ProtectedRoute` envolve o layout principal e decide entre tela de carregamento, login, troca de senha ou rota interna. A sidebar e telas de escrita usam o perfil para apresentar ações. As permissões efetivas vêm da API.
 
+Endereços sem rota exibem a página **Página não encontrada**, com um link para voltar ao início.
+
 ## Navegação e favoritos
 
-A Sidebar reúne Acesso rápido, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Cada departamento favorito oferece atalhos para as rotas de procedimentos e arquivos.
+A Sidebar reúne Acesso rápido, GMUD, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. A seção GMUD mostra **Nova GMUD** para `Editor` e `Admin` e **GMUDs** para todos. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Os cards de departamentos e os favoritos oferecem atalhos para Procedimentos, Mapas mentais e Arquivos. O menu **Criar** reutiliza os formulários existentes para procedimentos, mapas mentais e envio de arquivos, conforme o perfil. Em uma rota de departamento, o formulário usa esse departamento como seleção inicial após confirmar que ele é elegível.
 
-Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e o azul identifica apenas o atalho de Procedimentos ou Arquivos da página ativa.
+Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e a cor de destaque identifica o atalho da página ativa.
 
 O catálogo usa a listagem de departamentos acessíveis da API. `DepartmentFavoritesProvider` é montado no layout protegido com a chave da conta autenticada e consulta os favoritos da sessão. Após a confirmação da API, atualiza a estrela no catálogo e os atalhos da Sidebar usando o mesmo estado. Logout e troca de conta descartam esse estado. A preferência fica no MySQL e é recuperada ao iniciar outra sessão.
 
@@ -47,11 +55,22 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 
 [api.ts](../RapidWiki.Frontend/src/api/api.ts) cria uma instância Axios com `VITE_API_URL` e `withCredentials: true`. Os serviços conhecem os nomes dos campos da API e os adaptam para os modelos da interface, como `titulo` para `title` e `deveAlterarSenha` para `mustChangePassword`. Listagens paginadas interpretam `items`, `page`, `pageSize` e `totalItems`. Formulários de arquivos enviam `FormData` e downloads usam resposta binária. Confira as [rotas e contratos](api.md) ao alterar serviços.
 
+## GMUD
+
+As telas ficam em `src/pages/Gmud/`: `GmudList`, `GmudForm` e `GmudDetail`, com estilos compartilhados em `Gmud.module.css` e peças comuns (selos de status e lista de regras) em `GmudParts.tsx`. O serviço é [`gmudService.ts`](../RapidWiki.Frontend/src/services/gmudService.ts), os tipos estão em `src/types/Gmud.ts` e os rótulos e conversões de data em `src/lib/gmud.ts`. Os tipos mantêm os nomes de campo da API, porque o módulo inteiro usa o vocabulário do processo. O fluxo e as regras estão no [guia de GMUD](gmud.md).
+
+- **Lista:** os filtros ficam na URL (`search`, `status`, `tipo`, `ambiente`, `de`, `ate` e `page`), e a busca é aplicada após uma pausa na digitação. O período usa o dia local inteiro. O filtro de ambiente usa a lista de `get_ambientes`, e cada item mostra os ambientes afetados.
+- **Formulário:** organizado nos blocos do processo, com listas de passos e comunicações que permitem incluir, remover e reordenar itens. Prioridade fica ao lado do tipo; protocolos IXC são incluídos um a um (Enter ou **Adicionar**) e aparecem como etiquetas removíveis; os ambientes afetados são caixas de seleção carregadas de `get_ambientes`. No impacto, a duração da indisponibilidade é escolhida em horas, em blocos de 30 minutos, e **Pode impactar clientes** abre a quantidade e a observação. No bloco **Equipe responsável**, executores e validadores são escolhidos numa lista e viram etiquetas removíveis; a lista de validadores mostra só `Admin` e `Editor` (`gestor` em `get_usuarios`) e deixa de fora o solicitante, o responsável técnico e os executores. O mesmo bloco tem o campo de recursos necessários para implementação. O risco tem nível, risco da execução e risco da não implementação. A janela tem a data alternativa (backup) e o backup de dados. A descrição de cada passo é uma caixa de texto que cresce com o conteúdo. Salvar não envia a GMUD; o envio fica no detalhe, que mostra as pendências. As datas usam `datetime-local` no fuso do navegador e são enviadas em ISO UTC. Ao editar uma GMUD aprovada, a tela avisa que ela volta para a validação. A GMUD de correção copia da original prioridade, protocolos, ambientes, impacto, equipe responsável e comunicação. Alterações não salvas são protegidas como no formulário de procedimentos.
+- **Detalhe:** os botões dependem de `acoes`, calculado pela API para o usuário da sessão. O painel de regras mostra, conforme o status, as pendências de envio, a validação (V01), as condições para encerrar a execução ou as de conclusão (C01, C02). Uma transição recusada com `422` lista as regras pendentes. O bloco **Validadores** destaca quem ainda não deu o De acordo ou não comentou a execução e tem a tabela com a coluna **Validação do plano** (só na GMUD normal) e a coluna **Comentário da execução**, depois do encerramento, com a data de cada registro. Os botões De acordo, Não de acordo, Execução sem ressalvas e Execução com ressalvas ficam na barra de ações, só para o validador. A descrição dos passos preserva as quebras de linha. Quem opera a execução altera o status dos passos e marca as comunicações enviadas na própria tabela. Encerrar a execução, aprovar como gerente (emergencial), cancelar, iniciar a execução, validar, comentar e registrar ocorrência abrem um diálogo que exige o texto quando a regra pede. A lista e o detalhe mostram selos de status, tipo, prioridade, risco e **Aguardando gerente** na emergencial pendente. O histórico aparece do mais recente para o mais antigo, com o papel de cada pessoa.
+- **Datas da GMUD:** o seletor compartilhado usa calendário com horário de 24 horas e aceita digitação em dd/MM/aaaa HH:mm. Os campos mantêm o horário local durante a edição e usam a conversão existente para UTC ao enviar. Início, fim e deadline podem ficar vazios no rascunho e são exigidos no envio para validação.
+- **Administração:** o modal de usuário tem a caixa **Gerente (aprova GMUD emergencial)**, e a lista mostra "· Gerente" ao lado do perfil.
+
 ## Editor, imagens e visualização
 
 - O `SimpleEditor` usa Tiptap e extensões de formatação, listas, tabelas, links e imagens. A edição grava `JSON.stringify(editor.getJSON())` no campo de conteúdo e carrega JSON existente ou Markdown legado.
 - A página `Procedure` renderiza o JSON com o schema do Tiptap em HTML estático. O navegador controla a seleção e a cópia nativas, inclusive dentro de tabelas e blocos de código. O fallback Markdown usa React Markdown e `remark-gfm`. Nos dois formatos, o botão **Copiar código** envia o texto integral do bloco para a área de transferência e informa o resultado pelo toast.
 - No editor, selecione a imagem para exibir as oito alças. As alças centrais ajustam um único eixo. Os cantos preservam a proporção original, com ajuste livre ao segurar Shift. A largura fica limitada à área de edição. Ao soltar a alça, a edição grava `width` e `height` em pixels nos atributos existentes do nó `image`. O arquivo armazenado e o alinhamento permanecem intactos. Imagens antigas sem dimensões usam o tamanho natural limitado pela área disponível. A leitura e o QuestPDF reaproveitam as dimensões salvas dentro dos respectivos limites de layout.
+- A área de leitura aplica `::selection` ao conteúdo Tiptap e Markdown em [Procedure.module.css](../RapidWiki.Frontend/src/pages/Procedure/Procedure.module.css), usando cores de fundo e texto de alto contraste em cada tema. A classe `readonly` exclui o conteúdo estático da regra de seleção do editor.
 - O upload valida o arquivo, envia ao endpoint de imagem, recompõe a URL com a base da API e verifica o carregamento da imagem antes de inseri-la. Nós `imageUpload` representam uploads temporários. O formulário bloqueia o salvamento com upload pendente e a leitura remove placeholders legados.
 - `ProcedureForm` usa `useBlocker` e `beforeunload` para proteger edições não salvas. Visualização e formulário usam endpoints diferentes para que uma revisão de publicado apareça na edição mantendo a versão publicada na tela de leitura dos usuários autorizados.
 
@@ -61,8 +80,32 @@ Na página de leitura, **Exportar PDF** ocupa a mesma área das demais ações e
 
 O serviço usa o cliente Axios autenticado, recebe um Blob e inicia o download com o nome do cabeçalho `Content-Disposition`, incluindo nomes UTF-8. Falhas na exportação ou no download acionam o toast de erro do layout protegido.
 
+## Mapas mentais
+
+O canvas suporta documentos v1/v2, edição livre, seleção múltipla e presença do SignalR. Os nós definem pontos de conexão a partir do contorno da forma. O editor de conexões mantém a linha visível durante o ajuste de extremidades e trajetos. As prévias de gestos ficam em memória. O autosave transmite somente alterações confirmadas pelo gesto, por elemento. O texto em edição fica no próprio nó e a versão publicada continua disponível via REST. Veja [Mapas mentais](mind-maps.md).
+
+
+O catálogo e a criação usam os padrões da SPA e o cliente Axios existente. O editor e a visualização carregam React Flow sob demanda. A edição usa a revisão compartilhada com proteção contra alterações pendentes, histórico local e organização pelo ELK.js em Web Worker. O catálogo de procedimentos para vinculação filtra publicados e respeita o escopo da API. Na edição e na leitura, o título autorizado abre em nova aba. Veja os [fluxos e adaptadores de mapas mentais](mind-maps.md#catálogo-editor-e-leitura).
+
+O menu **Exportar** aparece na leitura e na edição. O frontend usa o cliente Axios autenticado para receber o PDF ou o SVG da versão esperada. O PNG é produzido em Canvas API com o tamanho de saída limitado antes da decodificação do SVG. O menu informa a escala compatível quando o tamanho solicitado excede o limite e impede downloads simultâneos. No editor, a exportação aguarda o envio pendente do SignalR.
+
+## Notificações
+
+Use `useToast()` nas ações iniciadas pelo usuário. O `ToastProvider` envolve o roteador em `main.tsx`, mantém as notificações durante a navegação interna e suprime mensagens idênticas do mesmo tipo enquanto estiverem visíveis.
+
+- Use mensagens curtas em português do Brasil, como “Rascunho salvo com sucesso.” ou “Não foi possível excluir o arquivo.”. Use `success` após a confirmação da operação, `error` em falhas, `warning` para avisos ou resultados parciais e `info` para informações.
+- Trate a falha no ponto que iniciou a operação. [getOperationError](../RapidWiki.Frontend/src/api/operationError.ts) converte status HTTP, timeout e falhas de conexão em mensagens seguras, aceita um contexto para HTTP 400 e retorna `null` em cancelamentos. Use mensagens locais para validações e evite exibir o corpo de erro bruto da API.
+- Preserve mensagens de campo, indicadores de carregamento e diálogos de confirmação. Consultas comuns e salvamentos automáticos ficam sem notificações de sucesso. Quando uma alteração for seguida de nova consulta, trate cada resultado conforme sua operação. Para envios em lote, apresente um resultado consolidado e mantenha os detalhes junto ao controle.
+- Permissões e vínculos de usuário são gravados na mesma operação de edição. Rascunhos novos e revisões compartilham a operação de publicação, com a mensagem “Procedimento publicado com sucesso.” quando o formulário estava em rascunho. O descarte usa a indicação da versão publicada disponível na lista.
+
 ## Estilos e build
+
+O tema claro usa o fundo principal `#F7F8FA` e superfícies secundárias brancas. Os tokens em [variables.css](../RapidWiki.Frontend/src/styles/variables.css) são compartilhados pelo layout, pela leitura e pelo editor.
 
 Páginas e componentes usam CSS Modules, com base e variáveis em `src/styles/`. O editor também usa SCSS modularizado por componente, extensão e nó. `vite.config.ts` carrega o plugin React e resolve `@` para `src/`.
 
 `npm run build` executa `tsc -b && vite build` e produz `dist/`. `npm run lint` executa ESLint, e `npm run preview` serve o build localmente. Use [Desenvolvimento](development.md) para ambiente e comandos e [Publicação](deployment.md) para a integração de produção.
+
+## Recuperação de senha
+
+`/forgot-password` e `/reset-password` são públicas e reutilizam os estilos do login e Axios. O pedido de link exibe a resposta genérica da API. O formulário de redefinição lê o fragmento, limpa a URL, valida os campos e volta ao login com toast após a confirmação. Links inválidos, expirados ou já usados oferecem acesso a uma nova solicitação. O token permanece apenas na memória da página e o referrer da tela usa `no-referrer`.

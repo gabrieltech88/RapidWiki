@@ -17,6 +17,7 @@ interface ApiUser {
     email: string;
     role: UserRole;
     ativo: boolean;
+    gerente: boolean;
     departamentos: ApiDepartment[];
 }
 
@@ -32,6 +33,7 @@ export interface CreateUserInput {
     email: string;
     password: string;
     role: UserRole;
+    manager: boolean;
     departmentIds: string[];
 }
 
@@ -40,6 +42,7 @@ export interface UpdateUserInput {
     name: string;
     email: string;
     role: UserRole;
+    manager: boolean;
     departmentIds: string[];
 }
 
@@ -50,6 +53,7 @@ function mapUser(user: ApiUser): AdminUser {
         email: user.email,
         role: user.role,
         active: user.ativo,
+        manager: user.gerente,
         departments: user.departamentos.map((department) => ({
             id: department.id,
             name: department.nome,
@@ -89,6 +93,7 @@ export async function createUser(input: CreateUserInput): Promise<void> {
             email: input.email,
             departamentoIds: input.departmentIds,
             role: input.role,
+            gerente: input.manager,
         }
     );
 }
@@ -102,6 +107,7 @@ export async function updateUser(input: UpdateUserInput): Promise<void> {
             email: input.email,
             role: input.role,
             departamentosIds: input.departmentIds,
+            gerente: input.manager,
         }
     );
 }

@@ -34,6 +34,8 @@ public class CreateUsuarioHandler : IRequestHandler<CreateUsuarioRequest, Create
                 request.Nome
             );
 
+            usuario.DefinirGerente(request.Gerente);
+
             foreach (var departamentoId in request.DepartamentoIds)
             {
                 var departamento = await _departamentoRepository.GetByIdAsync(departamentoId);
