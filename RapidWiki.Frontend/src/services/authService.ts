@@ -66,3 +66,12 @@ export async function signOut(): Promise<void> {
         "/auth/sign_out"
     );
 }
+
+export async function requestPasswordReset(email: string): Promise<string> {
+    const { data } = await api.post<{ message: string }>("/auth/forgot-password", { email });
+    return data.message;
+}
+
+export async function resetPassword(email: string, token: string, password: string): Promise<void> {
+    await api.post("/auth/reset-password", { email, token, password });
+}

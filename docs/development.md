@@ -27,7 +27,7 @@ dotnet restore ./RapidWiki.Backend/RapidWiki.sln
 dotnet run --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj --launch-profile http
 ```
 
-O perfil `http` define `Development`. O Kestrel configura explicitamente a porta HTTP `8018` em `Program.cs`, prevalecendo sobre a URL do perfil. Use o log de escuta para confirmar a porta. A base local esperada é `http://localhost:8018/app/v1`.
+O perfil `http` define `Development` e `http://localhost:8018` em `Properties/launchSettings.json`. Ao iniciar sem perfil de lançamento, use `ASPNETCORE_URLS` para configurar o endereço de escuta. Use o log de inicialização para confirmar o binding. A base local esperada é `http://localhost:8018/app/v1`.
 
 ## Avaliar a exportação de PDF
 
@@ -76,3 +76,15 @@ Abra `http://localhost:5173`. A política CORS do backend permite essa origem lo
 | Busca de API em Swagger retorna rota inexistente | Confira a [nota sobre OpenAPI](api.md#openapi). |
 
 Veja [Banco de dados](database.md) para o modelo e o local das migrations.
+
+## SMTP para recuperação de senha
+
+Da raiz da Worktree, grave a senha no User Secrets do projeto da API em um terminal local. O valor abaixo é um placeholder. Evite manter o valor real no histórico do terminal.
+
+```powershell
+dotnet user-secrets set "Smtp:Password" "<SENHA_SMTP>" --project ./RapidWiki.Backend/RapidWiki.Api/RapidWiki.Api.csproj
+```
+
+O perfil `Development` usa `http://localhost:5173` para os links. Os valores públicos do remetente e do transporte já estão em `appsettings.json`. Ao omitir `Smtp:Username`, a autenticação usa o endereço remetente. Para substituir o usuário SMTP, use `Smtp:Username` na configuração secreta. Reinicie a API se a configuração efetiva em execução estiver desatualizada.
+
+O bloco `PasswordRecovery` permite configurar `FrontendUrl`, `RequestsPerAccountPerMinute`, `RequestsPerAccountPerHour`, `RequestsPerIp` e `ResetsPerIp`. Em caso de falha SMTP, confira a presença da credencial, a saída TCP para a porta 465, DNS, o certificado do servidor e a permissão de envio do remetente. Consulte a classe do erro no log de desenvolvimento. Valide a entrega real somente com uma conta de teste autorizada.

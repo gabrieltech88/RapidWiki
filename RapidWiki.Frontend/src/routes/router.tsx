@@ -16,6 +16,10 @@ import { GmudForm } from "@/pages/Gmud/GmudForm";
 import { GmudList } from "@/pages/Gmud/GmudList";
 import { Home } from "@/pages/Home/Home";
 import { Login } from "@/pages/Login/Login";
+import { MindMapCatalog } from "@/pages/MindMaps/MindMapCatalog";
+import { NotFound } from "@/pages/NotFound/NotFound";
+import { MindMapCreate } from "@/pages/MindMaps/MindMapCreate";
+import { ForgotPassword, ResetPassword } from "@/pages/PasswordRecovery/PasswordRecovery";
 import { Procedure } from "@/pages/Procedure/Procedure";
 import { ProcedureForm } from "@/pages/ProcedureForm/ProcedureForm";
 
@@ -24,6 +28,9 @@ export const router = createBrowserRouter([
         path: "/login",
         element: <Login />,
     },
+
+    { path: "/forgot-password", element: <ForgotPassword /> },
+    { path: "/reset-password", element: <ResetPassword /> },
 
     {
         path: "/change-password",
@@ -76,6 +83,18 @@ export const router = createBrowserRouter([
                         element: (
                             <Department section="procedures" />
                         ),
+                    },
+
+                    { path: "departments/:departmentId/mind-maps", element: <MindMapCatalog /> },
+                    { path: "drafts/mind-maps", element: <MindMapCatalog draftsOnly /> },
+                    { path: "mind-maps/new", element: <MindMapCreate /> },
+                    {
+                        path: "mind-maps/:mindMapId",
+                        lazy: async () => ({ Component: (await import("@/pages/MindMaps/MindMapView")).MindMapView }),
+                    },
+                    {
+                        path: "mind-maps/:mindMapId/edit",
+                        lazy: async () => ({ Component: (await import("@/pages/MindMaps/MindMapEditor")).MindMapEditor }),
                     },
 
                     {
@@ -131,4 +150,5 @@ export const router = createBrowserRouter([
             },
         ],
     },
+    { path: "*", element: <NotFound /> },
 ]);

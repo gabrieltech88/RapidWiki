@@ -4,7 +4,6 @@ import { Outlet } from "react-router";
 import clsx from "clsx";
 
 import { Sidebar } from "@/components/Sidebar/Sidebar";
-import { ToastProvider } from "@/components/Toast/ToastProvider";
 import { DepartmentFavoritesProvider } from "@/contexts/DepartmentFavoritesProvider";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -103,9 +102,7 @@ export function AppLayout() {
 
     return (
         <DepartmentFavoritesProvider key={user?.id}>
-            <ToastProvider>
-                <NavigationLayout />
-            </ToastProvider>
+            <NavigationLayout />
         </DepartmentFavoritesProvider>
     );
 }

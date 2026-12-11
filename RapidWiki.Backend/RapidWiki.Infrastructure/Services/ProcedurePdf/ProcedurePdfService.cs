@@ -38,7 +38,7 @@ internal sealed class ProcedurePdfService(
 
         try
         {
-            QuestPDF.Settings.License = GetLicense();
+            QuestPDF.Settings.License = GetLicense(configuration, environment);
             var origin = configuration["ProcedurePdf:PublicBaseUrl"] ?? requestOrigin;
             var content = new ProcedurePdfContent(storage, new Uri(origin, UriKind.Absolute), token);
             var markup = await content.RenderAsync(procedure.Conteudo);
@@ -83,7 +83,7 @@ internal sealed class ProcedurePdfService(
         }
     }
 
-    private LicenseType GetLicense() => configuration["ProcedurePdf:License"]?.Trim().ToUpperInvariant() switch
+    internal static LicenseType GetLicense(IConfiguration configuration, IHostEnvironment environment) => configuration["ProcedurePdf:License"]?.Trim().ToUpperInvariant() switch
     {
         null or "" or "EVALUATION" when environment.IsDevelopment() => LicenseType.Evaluation,
         "COMMUNITY" => LicenseType.Community,
@@ -92,7 +92,7 @@ internal sealed class ProcedurePdfService(
         _ => throw new InvalidOperationException("Configure uma licença QuestPDF autorizada para este ambiente."),
     };
 
-    private static void ComposeHeader(IContainer container)
+    internal static void ComposeHeader(IContainer container)
     {
         container.AlignTop().BorderBottom(0.7f).BorderColor("#e5a928").PaddingBottom(2, Unit.Millimetre)
             .Row(row =>
@@ -107,7 +107,7 @@ internal sealed class ProcedurePdfService(
             });
     }
 
-    private static void ComposeFooter(IContainer container)
+    internal static void ComposeFooter(IContainer container)
     {
         container.BorderTop(0.6f).BorderColor("#dddfe4").PaddingTop(1.5f, Unit.Millimetre)
             .DefaultTextStyle(x => x.FontSize(8.5f).FontColor("#454952")).Row(row =>

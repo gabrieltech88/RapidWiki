@@ -22,9 +22,13 @@ sequenceDiagram
     F-->>U: Abre o destino conforme a sessão
 ```
 
-`AuthProvider` também consulta `me` ao iniciar a SPA. Sem sessão, o layout protegido redireciona para `/login`. Se `DeveAlterarSenha` estiver ativo, `ProtectedRoute` redireciona para `/change-password`. O backend valida a troca via Identity, limpa a marca no domínio e salva em transação. A tela recarrega a SPA, que busca novamente o perfil. A exigência de troca está na guarda da SPA. Os endpoints não usam uma política global para essa marca. O logout chama `POST /auth/sign_out` e o frontend limpa o usuário em memória.
+`AuthProvider` também consulta `me` ao iniciar a SPA. Sem sessão, o layout protegido redireciona para `/login`. Se `DeveAlterarSenha` estiver ativo, `ProtectedRoute` redireciona para `/change-password`. O backend valida a troca via Identity, limpa a marca no domínio e salva em transação. A tela confirma a troca com uma notificação, consulta novamente `GET /auth/me` e redireciona pelo roteador conforme o perfil atualizado. A exigência de troca está na guarda da SPA. Os endpoints não usam uma política global para essa marca. O logout chama `POST /auth/sign_out` e o frontend limpa o usuário em memória.
 
 No login e na restauração da sessão, o serviço valida os campos de `GET /auth/me` antes de repassar o perfil ao contexto. O mapeamento usa `nome` como `name` e `deveAlterarSenha` como `mustChangePassword`. Durante a restauração, a guarda exibe a tela de carregamento. Se a consulta falhar ou o corpo vier fora do contrato, o contexto fica sem usuário.
+
+## Acesso a mapas mentais
+
+A edição exige acesso a todos os departamentos oficiais e da revisão, com acesso global para Admin. A leitura publicada exige ao menos um departamento em comum. Veja [autorização do módulo](mind-maps.md#autorização-e-revisão).
 
 ## Perfis e escopo de acesso
 
@@ -47,3 +51,13 @@ A tela de envio de arquivos é restrita a `Admin`, mas o endpoint de upload exig
 - [Serviço de autenticação](../RapidWiki.Backend/RapidWiki.Infrastructure/Services/AuthenticationService.cs) e [configuração do cookie](../RapidWiki.Backend/RapidWiki.Infrastructure/DependencyInjection.cs)
 - [Roles da aplicação](../RapidWiki.Backend/RapidWiki.Application/Common/Authorization/Roles.cs) e [adaptador de claims](../RapidWiki.Backend/RapidWiki.Api/Authentication/CurrentUser.cs)
 - [Serviço de sessão do frontend](../RapidWiki.Frontend/src/services/authService.ts), [provider](../RapidWiki.Frontend/src/contexts/AuthProvider.tsx) e [guarda de rotas](../RapidWiki.Frontend/src/components/ProtectedRoute/ProtectedRoute.tsx)
+
+## Recuperação de senha
+
+Na tela de login, **Esqueci minha senha** abre `/forgot-password`. A API valida a sintaxe e normaliza o e-mail antes de colocá-lo na fila. Para e-mails válidos, a mensagem 202 é igual para contas ativas, inativas, inexistentes e pedidos limitados por conta. A consulta e o SMTP são executados pelo trabalhador em segundo plano. A fila comporta até 128 itens pendentes em memória. Se estiver cheia, a resposta continua genérica e o novo item é descartado. Itens com mais de cinco minutos e pedidos pendentes no momento de um reinício são descartados.
+
+O worker só emite link para contas com perfil existente e `EmailConfirmed` ativo, indicador administrativo já usado no login. O provedor de recuperação do Identity tem validade de 30 minutos e usa Data Protection. O link leva a `/reset-password` na origem configurada. E-mail e token Base64 URL ficam no fragmento do navegador, que a página remove do histórico após a leitura. A tela tem política de referrer `no-referrer`.
+
+O Identity verifica a conta, o token e a política de senha. A redefinição substitui a senha e o Security Stamp, invalidando a reutilização do token. A atualização da senha e a limpeza de `DeveAlterarSenha` são atômicas. O navegador que conclui a operação volta ao login sem sessão. Em outros navegadores, o ticket antigo é revogado na revalidação do Security Stamp, feita por padrão a cada 30 minutos em requisições autenticadas. A notificação de segurança por e-mail é enfileirada depois da confirmação no banco.
+
+Por padrão, a solicitação aceita um pedido por conta por minuto e cinco por hora. Por IP, há janelas de 15 minutos com 40 pedidos de link e 60 de redefinição em contadores separados. A API devolve 429 no limite por IP e mantém a resposta genérica 202 no limite por conta. Os contadores são por processo e não alteram o bloqueio da conta.

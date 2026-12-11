@@ -67,6 +67,36 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("UsuarioDepartamentos", (string)null);
                 });
 
+            modelBuilder.Entity("MapaMentalDepartamentos", b =>
+                {
+                    b.Property<Guid>("DepartamentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("DepartamentoId", "MapaMentalId");
+
+                    b.HasIndex("MapaMentalId");
+
+                    b.ToTable("MapaMentalDepartamentos");
+                });
+
+            modelBuilder.Entity("MapaMentalRascunhoDepartamentos", b =>
+                {
+                    b.Property<Guid>("DepartamentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("DepartamentoId", "MapaMentalId");
+
+                    b.HasIndex("MapaMentalId");
+
+                    b.ToTable("MapaMentalRascunhoDepartamentos");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
                 {
                     b.Property<Guid>("Id")
@@ -697,6 +727,124 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("GmudValidadores", (string)null);
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMental", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ConteudoPublicado")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<DateTime?>("PublicadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Titulo")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<long>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("VersaoPublicada")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AutorId");
+
+                    b.HasIndex("PublicadoEm", "Id");
+
+                    b.ToTable("MapasMentais");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMentalOperacao", b =>
+                {
+                    b.Property<Guid>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("RevisaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Assinatura")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ConfirmadaEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("Versao")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("MapaMentalId", "RevisaoId", "Id");
+
+                    b.HasIndex("MapaMentalId", "RevisaoId", "Versao")
+                        .IsUnique();
+
+                    b.ToTable("MapasMentaisOperacoes");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMentalRascunho", b =>
+                {
+                    b.Property<Guid>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<Guid>("EditorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("MapaMentalId");
+
+                    b.HasIndex("EditorId");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("AtualizadoEm", "MapaMentalId");
+
+                    b.ToTable("MapasMentaisRascunhos");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -841,6 +989,36 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UsuariosId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MapaMentalDepartamentos", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Departamento", null)
+                        .WithMany()
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.MapaMental", null)
+                        .WithMany()
+                        .HasForeignKey("MapaMentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MapaMentalRascunhoDepartamentos", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Departamento", null)
+                        .WithMany()
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.MapaMentalRascunho", null)
+                        .WithMany()
+                        .HasForeignKey("MapaMentalId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1057,6 +1235,41 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMental", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Autor")
+                        .WithMany()
+                        .HasForeignKey("AutorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Autor");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMentalOperacao", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.MapaMental", null)
+                        .WithMany()
+                        .HasForeignKey("MapaMentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMentalRascunho", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("EditorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.MapaMental", null)
+                        .WithOne("Rascunho")
+                        .HasForeignKey("RapidWiki.Domain.Entities.MapaMentalRascunho", "MapaMentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", "AtualizadoPor")
@@ -1108,6 +1321,11 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Passos");
 
                     b.Navigation("Validadores");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMental", b =>
+                {
+                    b.Navigation("Rascunho");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Procedimento", b =>

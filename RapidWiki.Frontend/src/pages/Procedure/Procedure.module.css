@@ -1655,6 +1655,12 @@
     user-select: text;
 }
 
+.markdown::selection,
+.markdown *::selection {
+    background-color: var(--color-reader-selection-background);
+    color: var(--color-reader-selection-text);
+}
+
 .codeBlock {
     position: relative;
 }

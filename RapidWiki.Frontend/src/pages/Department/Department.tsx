@@ -1,3 +1,4 @@
+import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
 import {
     ChevronLeft,
     ChevronRight,
@@ -394,6 +395,8 @@ export function Department({
                 </p>
             </header>
 
+
+            <DepartmentSections departmentId={department.id} active="procedures" />
 
             {section === "procedures" ? (
                 <section>

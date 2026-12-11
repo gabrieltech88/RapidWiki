@@ -1,3 +1,4 @@
+import { getOperationError } from "@/api/operationError";
 import { useEffect, useRef, useState } from "react";
 
 
@@ -340,12 +341,13 @@ export function Procedure() {
 
         try {
             await downloadProcedurePdf(procedure.id, request.signal);
-        } catch {
             if (!request.signal.aborted) {
-                notify({
-                    type: "error",
-                    message: "Não foi possível exportar o PDF. Tente novamente.",
-                });
+                notify({ type: "success", message: "PDF exportado com sucesso." });
+            }
+        } catch (error) {
+            const message = getOperationError(error, "Não foi possível exportar o PDF.");
+            if (!request.signal.aborted && message) {
+                notify({ type: "error", message });
             }
         } finally {
             exportRequest.current = null;
@@ -403,26 +405,12 @@ export function Procedure() {
 
 
 
+            notify({ type: "success", message: "Procedimento excluído com sucesso." });
             navigate("/");
 
         } catch (error) {
-
-            console.error(
-
-                "Erro ao excluir procedimento:",
-
-                error
-
-            );
-
-
-
-            window.alert(
-
-                "Não foi possível excluir o procedimento."
-
-            );
-
+            const message = getOperationError(error, "Não foi possível excluir o procedimento.");
+            if (message) notify({ type: "error", message });
         } finally {
 
             setDeleting(false);

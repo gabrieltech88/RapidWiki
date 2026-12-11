@@ -35,14 +35,8 @@ export interface ImageUploadNodeOptions {
    * Function to handle the upload process.
    */
   upload?: UploadFunction
-  /**
-   * Callback for upload errors.
-   */
-  onError?: (error: Error) => void
-  /**
-   * Callback for successful uploads.
-   */
-  onSuccess?: (url: string) => void
+  /** Reports the result after the selected images finish processing. */
+  onComplete?: (inserted: number, errors: string[]) => void
   /**
    * HTML attributes to add to the image element.
    * @default {}
@@ -81,8 +75,7 @@ export const ImageUploadNode = Node.create<ImageUploadNodeOptions>({
       limit: 1,
       maxSize: 0,
       upload: undefined,
-      onError: undefined,
-      onSuccess: undefined,
+      onComplete: undefined,
       HTMLAttributes: {},
     }
   },

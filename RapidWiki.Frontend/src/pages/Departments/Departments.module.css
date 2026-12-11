@@ -33,7 +33,7 @@
     display: flex;
     flex: 1 1 240px;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
     max-width: 450px;
     min-height: 42px;
@@ -104,7 +104,7 @@
 
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 226px), 1fr));
     gap: 12px;
     margin: 0;
     padding: 0;
@@ -127,6 +127,17 @@
     display: flex;
     align-items: center;
     gap: 9px;
+}
+
+.departmentIcon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    border-radius: var(--radius-md);
 }
 
 .card h2 {
@@ -174,21 +185,31 @@
 }
 
 .cardActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    display: grid;
+    border-top: 1px solid var(--color-border-primary);
+    padding-top: 4px;
 }
 
 .cardActions a {
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-height: 36px;
     padding: 5px 7px;
     border-radius: var(--radius-sm);
     color: var(--color-text-secondary);
     font-size: 0.825rem;
     font-weight: 500;
+}
+
+@media (pointer: coarse) {
+    .cardActions a, .favoriteButton { min-height: 44px; }
+}
+
+.cardActions a:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
 }
 
 .notice {

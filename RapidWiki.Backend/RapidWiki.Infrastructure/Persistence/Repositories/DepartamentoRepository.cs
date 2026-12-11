@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using RapidWiki.Application.Common.Dto;
 using RapidWiki.Application.Interfaces;
+using RapidWiki.Application.MapasMentais;
 using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Infrastructure.Persistence.Repositories;
@@ -36,7 +37,20 @@ public class DepartamentoRepository : IDepartamentoRepository
 
         _context.Departamentos.Remove(departamento);
 
-        await _unitOfWork.SaveChangesAsync();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (DbUpdateException erro) when (
+            erro.InnerException is MySqlException { ErrorCode: MySqlErrorCode.RowIsReferenced2 })
+        {
+            if (await _context.MapasMentais.AnyAsync(m => m.Departamentos.Any(d => d.Id == id)) ||
+                await _context.MapasMentaisRascunhos.AnyAsync(r => r.Departamentos.Any(d => d.Id == id)))
+                throw new MapaMentalException(FalhaMapaMental.Conflito,
+                    "Remaneje os mapas mentais que usam este departamento antes de excluí-lo.");
+
+            throw;
+        }
     }
 
     public async Task<IEnumerable<Departamento>> GetAllAsync()

@@ -33,6 +33,13 @@ Os handlers de favoritos usam `ICurrentUser` e o repositório de departamentos. 
 
 A inclusão usa a unidade de trabalho e trata a violação da chave composta como sucesso, inclusive em requisições simultâneas. A remoção usa uma operação direta do EF Core pelo par de chaves. Consulte os [contratos HTTP](api.md#departamentos) e o [modelo de dados](database.md#modelo-de-aplicação).
 
+## Mapas mentais
+
+A Application valida as precondições das operações colaborativas, projeta referências autorizadas para cada destinatário e persiste o rascunho com seu recibo. O Hub cuida do transporte e da sala temporária. Veja [Colaboração](mind-maps.md#colaboração-em-tempo-real).
+
+
+O módulo usa operações MediatR, escopo por departamento e uma revisão compartilhada por mapa. A publicação e as transições concorrentes estão em [Mapas mentais](mind-maps.md).
+
 ## Procedimentos e rascunhos
 
 | Operação | Comportamento |
@@ -68,3 +75,13 @@ Cada processo aceita até duas exportações simultâneas. Há um prazo de 30 se
 O caso de uso de upload de arquivo grava em disco e depois salva os metadados. Em caso de falha tenta limpar o arquivo gerado. A exclusão de arquivo remove os bytes antes de excluir o registro. A listagem e o download aplicam o escopo de departamento para perfis sem acesso global. Consulte a [referência de endpoints de arquivos](api.md#imagens-e-arquivos).
 
 Para executar a API localmente, use [Desenvolvimento](development.md). Para gerar artefatos, use [Publicação](deployment.md).
+
+## Exportação de mapas mentais
+
+`ExportarMapaMentalHandler` solicita um snapshot autorizado pelo mesmo fluxo de consulta dos mapas. Para rascunhos, exige permissão de edição e a versão do agregado. A Infrastructure gera um SVG em memória, usando o catálogo de formas compartilhado com o frontend. O QuestPDF recebe esse SVG produzido internamente e reutiliza cabeçalho, rodapé e configuração de licença dos PDFs de procedimentos. O serviço de mapas aceita até duas gerações simultâneas por processo e aplica prazo cooperativo de 30 segundos. Consulte as [opções e limites](mind-maps.md#exportação-png-e-pdf).
+
+## E-mail e recuperação de senha
+
+A Application define os handlers MediatR de recuperação e a abstração `IEmailService`. A Infrastructure implementa a fila em memória, os templates HTML/texto e o transporte SMTP assíncrono. A dependência MailKit 5.1.0 usa MimeKit.Core 5.1.0, ambas MIT e com target `net10.0`. A mensagem incorpora a imagem institucional como recurso MIME. O serviço usa TLS em `SslOnConnect`, validação padrão de certificado e timeout de 15 segundos por padrão.
+
+SMTP ausente ou indisponível não impede a inicialização da API. A rotina de e-mail registra a classe da falha, mantendo endereços, credenciais, tokens e respostas do servidor SMTP fora dos logs. O worker processa um item por vez e a fila não oferece entrega garantida. Há uma tentativa de envio por item. Uma indisponibilidade do SMTP ou reinicialização pode exigir uma nova solicitação pela interface. A redefinição concluída no banco permanece válida se o aviso de segurança não puder ser entregue. [Configuração local](development.md#smtp-para-recuperação-de-senha)

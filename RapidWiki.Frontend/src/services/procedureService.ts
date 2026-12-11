@@ -1,3 +1,4 @@
+import { downloadBlob, getDownloadFileName } from "@/lib/download";
 import { api } from "@/api/api";
 import { getDepartmentById } from "@/services/departmentService";
 
@@ -531,11 +532,13 @@ export async function getDraftProcedures(
 
 
 export async function getProcedureById(
-    procedureId: string
+    procedureId: string,
+    signal?: AbortSignal,
 ): Promise<ProcedureDetails> {
     const response =
         await api.get<GetProcedureByIdResponse>(
-            `/procedimento/get_procedimento_by_id/${procedureId}`
+            `/procedimento/get_procedimento_by_id/${encodeURIComponent(procedureId)}`,
+            { signal },
         );
 
 
@@ -544,6 +547,18 @@ export async function getProcedureById(
     );
 }
 
+
+export async function searchPublishedProcedures(page: number, search: string, departmentId: string, signal: AbortSignal) {
+    const { data } = await api.get<GetProceduresResponse>("/procedimento/get_procedimentos", {
+        params: { page, search: search.trim() || undefined, departamentoId: departmentId || undefined, status: 1 },
+        signal,
+    });
+    return {
+        pageSize: data.pageSize,
+        totalItems: data.totalItems,
+        items: data.items.filter(item => item.status === "Publicado").map(item => ({ id: item.id, title: item.titulo })),
+    };
+}
 
 export async function getProcedureForEdit(
     procedureId: string
@@ -725,22 +740,6 @@ export async function getHomeProcedures(
     };
 }
 
-function getPdfFileName(disposition: unknown): string {
-    if (typeof disposition !== "string") return "procedimento.pdf";
-
-    const encoded = /(?:^|;)\s*filename\*=UTF-8'[^']*'([^;]+)/i.exec(disposition)?.[1];
-    if (encoded) {
-        try {
-            return decodeURIComponent(encoded.trim());
-        } catch {
-            // Use the ASCII filename if the extended value is malformed.
-        }
-    }
-
-    const plain = /(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i.exec(disposition);
-    return plain?.[1] ?? plain?.[2]?.trim() ?? "procedimento.pdf";
-}
-
 export async function downloadProcedurePdf(id: string, signal: AbortSignal): Promise<void> {
     const response = await api.get<Blob>(`/procedimento/${encodeURIComponent(id)}/pdf`, {
         responseType: "blob",
@@ -750,16 +749,5 @@ export async function downloadProcedurePdf(id: string, signal: AbortSignal): Pro
         throw new Error("A API não retornou um PDF.");
     }
 
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = getPdfFileName(response.headers["content-disposition"]);
-
-    try {
-        document.body.append(link);
-        link.click();
-    } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
+    downloadBlob(response.data, getDownloadFileName(response.headers["content-disposition"], "procedimento.pdf"));
 }

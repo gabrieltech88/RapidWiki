@@ -4,6 +4,8 @@ A RapidWiki é a wiki interna da Rapid Fibra para reunir conhecimento de trabalh
 
 - Consulte procedimentos publicados, com busca e navegação por departamento.
 - Edite conteúdo com formatação, imagens e tabelas. Salve rascunhos de revisões sem substituir a versão publicada.
+- Recupere o acesso por e-mail com um link temporário de redefinição de senha.
+- Crie mapas mentais e diagramas por departamento, edite em tempo real e exporte em PNG ou PDF.
 - Envie, liste e baixe arquivos associados a departamentos.
 - Gerencie usuários, perfis de acesso e departamentos no painel administrativo.
 - Registre e acompanhe mudanças (GMUD) com ambientes afetados, protocolos IXC, riscos, plano, executores, validadores que dão o OK antes e comentam depois da execução, aprovação de gerente na emergencial e ocorrências após a conclusão. Veja [GMUD](docs/gmud.md).
@@ -44,6 +46,8 @@ Abra `http://localhost:5173`. Veja [Configuração do ambiente](docs/development
 | --- | --- |
 | Estrutura e implementação | [Arquitetura](docs/architecture.md) · [Backend](docs/backend.md) · [Frontend](docs/frontend.md) |
 | Contratos e dados | [API](docs/api.md) · [Autenticação](docs/authentication.md) · [Banco de dados](docs/database.md) |
+| Recuperação de senha | [Fluxo e segurança](docs/authentication.md#recuperação-de-senha) · [SMTP e chaves em produção](docs/deployment.md#recuperação-de-senha-em-produção) |
+| Mapas mentais | [Editor, colaboração e exportação](docs/mind-maps.md) |
 | Processos | [GMUD](docs/gmud.md) |
 | Trabalho no monorepo | [Desenvolvimento](docs/development.md) · [Publicação](docs/deployment.md) · [Contribuição](docs/contributing.md) |
 

@@ -1,3 +1,5 @@
+import { useToast } from "@/contexts/ToastContext";
+import { getOperationError } from "@/api/operationError";
 import {
     useCallback,
     useEffect,
@@ -88,6 +90,7 @@ const EMPTY_DEPARTMENT_FORM: DepartmentForm = {
 
 
 export function Admin() {
+    const notify = useToast();
     const [
         activeTab,
         setActiveTab,
@@ -402,6 +405,7 @@ export function Admin() {
 
 
     async function handleSaveUser() {
+        if (savingUser) return;
         if (
             !userForm.name.trim() ||
             !userForm.email.trim()
@@ -465,6 +469,7 @@ export function Admin() {
                 });
 
 
+                notify({ type: "success", message: "Usuário atualizado com sucesso." });
                 await loadUsers(
                     page,
                     search
@@ -491,6 +496,7 @@ export function Admin() {
                 });
 
 
+                notify({ type: "success", message: "Usuário criado com sucesso." });
                 setPage(1);
 
                 await loadUsers(
@@ -504,14 +510,14 @@ export function Admin() {
                 false
             );
         } catch (error) {
-            console.error(
-                "Erro ao salvar usuário:",
-                error
+            const message = getOperationError(
+                error,
+                userForm.id ? "Não foi possível atualizar o usuário." : "Não foi possível criar o usuário.",
             );
-
-            setUserError(
-                "Não foi possível salvar o usuário."
-            );
+            if (message) {
+                setUserError(message);
+                notify({ type: "error", message });
+            }
         } finally {
             setSavingUser(false);
         }
@@ -539,20 +545,18 @@ export function Admin() {
                 user.id,
                 !user.active
             );
+            notify({
+                type: "success",
+                message: user.active ? "Usuário desativado com sucesso." : "Usuário ativado com sucesso.",
+            });
 
             await loadUsers(
                 page,
                 search
             );
         } catch (error) {
-            console.error(
-                `Erro ao ${action} usuário:`,
-                error
-            );
-
-            window.alert(
-                `Não foi possível ${action} o usuário.`
-            );
+            const message = getOperationError(error, `Não foi possível ${action} o usuário.`);
+            if (message) notify({ type: "error", message });
         }
     }
 
@@ -589,7 +593,17 @@ export function Admin() {
     }
 
 
+    async function refreshDepartments() {
+        try {
+            setDepartments(await getDepartments());
+        } catch (error) {
+            const message = getOperationError(error, "Não foi possível atualizar a lista de departamentos.");
+            if (message) notify({ type: "warning", message });
+        }
+    }
+
     async function handleSaveDepartment() {
+        if (savingDepartment) return;
         const name =
             departmentForm.name.trim();
 
@@ -621,29 +635,27 @@ export function Admin() {
             }
 
 
-            const data =
-                await getDepartments();
+            notify({
+                type: "success",
+                message: departmentForm.id
+                    ? "Departamento atualizado com sucesso."
+                    : "Departamento criado com sucesso.",
+            });
 
 
-            setDepartments(
-                data ?? []
-            );
-
-
-            setDepartmentModalOpen(
-                false
-            );
+            setDepartmentModalOpen(false);
+            await refreshDepartments();
         } catch (error) {
-            console.error(
-                "Erro ao salvar departamento:",
-                error
-            );
-
-            setDepartmentError(
+            const message = getOperationError(
+                error,
                 departmentForm.id
                     ? "Não foi possível atualizar o departamento."
-                    : "Não foi possível criar o departamento."
+                    : "Não foi possível criar o departamento.",
             );
+            if (message) {
+                setDepartmentError(message);
+                notify({ type: "error", message });
+            }
         } finally {
             setSavingDepartment(
                 false
@@ -672,22 +684,11 @@ export function Admin() {
             );
 
 
-            const data =
-                await getDepartments();
-
-
-            setDepartments(
-                data ?? []
-            );
+            notify({ type: "success", message: "Departamento excluído com sucesso." });
+            await refreshDepartments();
         } catch (error) {
-            console.error(
-                "Erro ao excluir departamento:",
-                error
-            );
-
-            window.alert(
-                "Não foi possível excluir o departamento."
-            );
+            const message = getOperationError(error, "Não foi possível excluir o departamento.");
+            if (message) notify({ type: "error", message });
         }
     }
 

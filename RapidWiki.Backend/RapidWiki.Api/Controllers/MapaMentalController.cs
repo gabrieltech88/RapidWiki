@@ -1,0 +1,134 @@
+using MediatR;
+using RapidWiki.Application.Exceptions;
+using Microsoft.AspNetCore.SignalR;
+using RapidWiki.Api.Collaboration;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using RapidWiki.Api.ExceptionHandlers;
+using RapidWiki.Application.Common.Authorization;
+using RapidWiki.Application.MapasMentais;
+
+namespace RapidWiki.Api.Controllers;
+
+[ApiController]
+[Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[Route("app/v1/mapamental")]
+[MapaMentalExceptionFilter]
+public sealed class MapaMentalController(ISender sender, MindMapRooms rooms, IHubContext<MindMapHub> hub) : ControllerBase
+{
+    private const string Editores = Roles.Admin + "," + Roles.Editor;
+    private const int LimiteRequisicao = 1024 * 1024;
+
+    [HttpGet]
+    public Task<PaginaMapasMentais> Listar(CancellationToken ct, int page = 1, string? search = null,
+        Guid? departamentoId = null, bool rascunhos = false) =>
+        sender.Send(new ListarMapasMentais(page, search, departamentoId, rascunhos), ct);
+
+    [HttpGet("{id:guid}")]
+    public Task<MapaMentalPublicado> Consultar(Guid id, CancellationToken ct) =>
+        sender.Send(new ConsultarMapaMental(id), ct);
+
+    [HttpGet("{id:guid}/pdf")]
+    public Task<IActionResult> ExportarPdf(Guid id, CancellationToken ct, Guid? revisaoId = null, long? versao = null,
+        string papel = "a4", string orientacao = "auto") =>
+        Exportar(new(id, revisaoId, versao, "pdf", papel, orientacao), ct);
+
+    [HttpGet("{id:guid}/svg")]
+    public Task<IActionResult> ExportarSvg(Guid id, CancellationToken ct, Guid? revisaoId = null, long? versao = null,
+        string fundo = "branco") => Exportar(new(id, revisaoId, versao, "svg", Fundo: fundo), ct);
+
+    private async Task<IActionResult> Exportar(ExportarMapaMental request, CancellationToken ct)
+    {
+        try
+        {
+            var arquivo = await sender.Send(request, ct);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return File(arquivo.Conteudo, arquivo.Tipo, arquivo.Nome);
+        }
+        catch (ProcedurePdfUnavailableException)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "A exportação está temporariamente indisponível.");
+        }
+    }
+
+    [Authorize(Roles = Editores)]
+    [HttpGet("{id:guid}/edicao")]
+    public Task<MapaMentalEmEdicao> ConsultarParaEdicao(Guid id, CancellationToken ct) =>
+        sender.Send(new ConsultarMapaMentalParaEdicao(id), ct);
+
+    [Authorize(Roles = Editores)]
+    [RequestSizeLimit(LimiteRequisicao)]
+    [HttpPost]
+    public async Task<ActionResult<MapaMentalEmEdicao>> Criar(DadosMapaMental dados, CancellationToken ct)
+    {
+        var mapa = await sender.Send(new CriarMapaMental(dados), ct);
+        return CreatedAtAction(nameof(ConsultarParaEdicao), new { id = mapa.Id }, mapa);
+    }
+
+    [Authorize(Roles = Editores)]
+    [HttpPost("{id:guid}/revisao")]
+    public Task<MapaMentalEmEdicao> IniciarRevisao(Guid id, [FromQuery] long versao, CancellationToken ct) =>
+        sender.Send(new IniciarRevisaoMapaMental(id, versao), ct);
+
+    [Authorize(Roles = Editores)]
+    [RequestSizeLimit(LimiteRequisicao)]
+    [HttpPut("{id:guid}/revisao")]
+    public async Task<MapaMentalEmEdicao> AtualizarRascunho(Guid id, AlteracaoMapaMental alteracao, CancellationToken ct)
+    {
+        using var gate = await rooms.EntrarAsync(id, ct);
+        await sender.Send(new ConsultarMapaMentalParaEdicao(id), ct);
+        if (rooms.Ativos(id).Length > 0)
+            throw new MapaMentalException(FalhaMapaMental.Conflito, "A revisão está em edição colaborativa.");
+        return await sender.Send(new AtualizarRascunhoMapaMental(id, alteracao), ct);
+    }
+
+    [Authorize(Roles = Editores)]
+    [HttpPost("{id:guid}/publicacao")]
+    public async Task<MapaMentalEmEdicao> Publicar(Guid id, VersaoRevisao revisao, [FromQuery] string? sessao, CancellationToken ct)
+    {
+        using var gate = await rooms.EntrarAsync(id, ct);
+        await sender.Send(new ConsultarMapaMentalParaEdicao(id), ct);
+        ExigirSalaEstavel(id, sessao);
+        var result = await sender.Send(new PublicarMapaMental(id, revisao), ct);
+        await Encerrar(id);
+        return result;
+    }
+
+    [Authorize(Roles = Editores)]
+    [HttpDelete("{id:guid}/revisao/{revisaoId:guid}")]
+    public async Task<IActionResult> DescartarRevisao(Guid id, Guid revisaoId, [FromQuery] long versao,
+        [FromQuery] string? sessao, CancellationToken ct)
+    {
+        using var gate = await rooms.EntrarAsync(id, ct);
+        await sender.Send(new ConsultarMapaMentalParaEdicao(id), ct);
+        ExigirSalaEstavel(id, sessao);
+        await sender.Send(new DescartarRevisaoMapaMental(id, new VersaoRevisao(revisaoId, versao)), ct);
+        await Encerrar(id);
+        return NoContent();
+    }
+
+    [Authorize(Roles = Editores)]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Excluir(Guid id, [FromQuery] long versao, [FromQuery] string? sessao, CancellationToken ct)
+    {
+        using var gate = await rooms.EntrarAsync(id, ct);
+        await sender.Send(new ConsultarMapaMentalParaEdicao(id), ct);
+        ExigirSalaEstavel(id, sessao);
+        await sender.Send(new ExcluirMapaMental(id, versao), ct);
+        await Encerrar(id);
+        return NoContent();
+    }
+
+    private void ExigirSalaEstavel(Guid mapa, string? sessao)
+    {
+        var id = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var proprio = sessao is not null && rooms.Obter(sessao) is { } membro &&
+            membro.Mapa == mapa && membro.Usuario.ToString() == id ? sessao : null;
+        if (rooms.TemTrabalhoPendente(mapa, proprio))
+            throw new MapaMentalException(FalhaMapaMental.Conflito, "Aguarde os colaboradores confirmarem as alterações.");
+    }
+
+    private Task Encerrar(Guid mapa) => Task.WhenAll(rooms.Encerrar(mapa)
+        .Select(membro => hub.Clients.Client(membro.Conexao).SendAsync("Closed", "encerrada")));
+}
