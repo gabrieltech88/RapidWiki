@@ -76,3 +76,61 @@ ProxyPassReverse "/app/v1/hubs/mind-maps" "http://127.0.0.1:8018/app/v1/hubs/min
 Em versões anteriores, use `mod_proxy_wstunnel` apenas para requisições de upgrade e mantenha a negociação em HTTP. Confirme que a regra preserva caminho, host e cookie de autenticação e que o backend reconhece corretamente o protocolo HTTPS encaminhado pelo proxy. Mantenha o HTTP interno restrito à máquina e verifique a resposta `101` no navegador após autenticar. Use a origem da SPA permitida pela API. Preserve limites de timeout acima do intervalo de keepalive. Mudanças no Apache e em produção exigem autorização.
 
 As sessões, cursores e bloqueios são efêmeros em uma única instância da API. O MySQL conserva o rascunho e recibos após reinício. O protocolo depende de uma instância para serialização e entrega de eventos. Para escalar, será necessário projetar coordenação compartilhada.
+
+## Recuperação de senha em produção
+
+### Variáveis de ambiente
+
+As opções abaixo são lidas pela API. Os valores públicos do transporte e do remetente já estão em `appsettings.json`.
+
+| Variável | Valor ou condição |
+| --- | --- |
+| `PasswordRecovery__FrontendUrl` | Obrigatória para enviar links em produção. Informe a origem HTTPS oficial da SPA, sem caminho, query ou fragmento. O link é construído a partir dessa origem. |
+| `Smtp__Password` | Obrigatória para o envio. Forneça a senha da caixa postal pelo mecanismo de segredos do serviço. |
+| `Smtp__Host`, `Smtp__Port`, `Smtp__SecurityMode` | Padrões versionados `email-ssl.com.br`, `465`, `SslOnConnect`. A implementação exige TLS desde a conexão e valida o certificado. |
+| `Smtp__FromAddress`, `Smtp__FromName` | Identidade pública do remetente, conforme `appsettings.json`. |
+| `Smtp__Username` | Opcional quando o usuário SMTP é o próprio remetente. Na ausência do campo, usa `Smtp__FromAddress`. |
+| `Smtp__Timeout` | Opcional. Prazo total da operação SMTP, em segundos. Padrão 15, intervalo aceito de 1 a 60. |
+| `PasswordRecovery__TrustLoopbackProxy` | Defina `true` quando o Apache local for o único proxy de entrada. O padrão é `false`. |
+| `PasswordRecovery__RequestsPerAccountPerMinute`, `PasswordRecovery__RequestsPerAccountPerHour` | Opcionais, com padrões 1 e 5. |
+| `PasswordRecovery__RequestsPerIp`, `PasswordRecovery__ResetsPerIp` | Opcionais, com padrões 40 solicitações e 60 redefinições por IP, em janelas separadas de 15 minutos. |
+| `DataProtection__KeysPath` | Caminho absoluto persistente fora de `publish`. Configure para preservar cookies e tokens entre publicações. |
+| `DataProtection__ApplicationName` | Opcional. Use o discriminador anterior se mudar o caminho da aplicação e precisar preservar cookies e tokens existentes. Mantenha o separador final se ele fizer parte do valor original. |
+| `DataProtection__CertificatePath`, `DataProtection__CertificatePassword` | Opcionais para proteger as novas chaves com PKCS#12. Forneça a senha do certificado como segredo quando exigida pelo arquivo. Preserve os certificados necessários para ler chaves anteriores. |
+
+Mantenha as [configurações existentes da API](#configuração-de-execução), inclusive MySQL, armazenamento e seed, e a [licença QuestPDF](#licença-em-produção) quando a exportação estiver habilitada. O serviço usa o ambiente ASP.NET Core `Production` por padrão.
+
+### Data Protection e systemd
+
+Prepare o diretório como parte de uma publicação autorizada. O exemplo usa o usuário já configurado na unidade systemd. Caso a unidade use uma conta dinâmica, configure o diretório persistente pela própria unidade.
+
+```sh
+service_user="$(systemctl show rapidwiki.service --property=User --value)"
+test -n "$service_user" && test "$service_user" != root &&
+  sudo install -d -m 0700 -o "$service_user" /var/lib/rapidwiki/data-protection
+```
+
+Antes de apontar o serviço para o novo diretório, faça backup e copie as chaves existentes, mantendo a leitura restrita à conta do serviço. Confirme o discriminador e as chaves que descriptografam os cookies atuais. Use volume criptografado ou o certificado configurável para proteção em repouso.
+
+Em um arquivo de ambiente protegido, por exemplo `/etc/rapidwiki/rapidwiki.env` com permissão `0600` e propriedade de root, mantenha as configurações do serviço. Inclua `DataProtection__KeysPath=/var/lib/rapidwiki/data-protection`, a origem HTTPS da SPA e a credencial SMTP fornecida pelo mecanismo de segredos. Se ainda não houver um arquivo de ambiente configurado, adicione um drop-in com `sudo systemctl edit rapidwiki.service`.
+
+```ini
+[Service]
+EnvironmentFile=/etc/rapidwiki/rapidwiki.env
+```
+
+Depois de aprovar a publicação e preparar as chaves, execute `sudo systemctl daemon-reload` se a unidade mudou e reinicie `rapidwiki.service` na janela prevista.
+
+### Apache e operação
+
+Mantenha a porta 8018 inacessível diretamente aos clientes e encaminhe `/app/v1` antes do fallback para o `index.html` da SPA. No vhost HTTPS, com `mod_headers`, quando o Apache recebe a conexão diretamente do cliente, descarte `X-Forwarded-For` recebido do cliente e deixe o proxy inserir o IP real. Encaminhe o esquema HTTPS para a API. A API confia em um único salto loopback quando a opção de proxy estiver habilitada.
+
+```apache
+RequestHeader unset X-Forwarded-For early
+RequestHeader set X-Forwarded-Proto "https"
+ProxyAddHeaders On
+```
+
+Os links de recuperação levam à SPA e carregam os dados no fragmento, que não é enviado ao Apache. Nos logs de autenticação, use o caminho sem query string, como `%U` no lugar de `%r`, e mantenha desabilitado o registro do corpo das requisições. Preserve `no-referrer` na tela de redefinição e mantenha as rotas fora de analytics que capturem a URL completa.
+
+Permita a saída TCP para o SMTP na porta 465. A fila é local ao processo, cabe em memória e não é recuperada após reiniciar o serviço. Uma resposta 202 confirma o recebimento da solicitação pela API. A confirmação de entrega é feita pelo destinatário. [Fluxo e limites da fila](authentication.md#recuperação-de-senha)

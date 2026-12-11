@@ -16,6 +16,7 @@ import { Login } from "@/pages/Login/Login";
 import { MindMapCatalog } from "@/pages/MindMaps/MindMapCatalog";
 import { NotFound } from "@/pages/NotFound/NotFound";
 import { MindMapCreate } from "@/pages/MindMaps/MindMapCreate";
+import { ForgotPassword, ResetPassword } from "@/pages/PasswordRecovery/PasswordRecovery";
 import { Procedure } from "@/pages/Procedure/Procedure";
 import { ProcedureForm } from "@/pages/ProcedureForm/ProcedureForm";
 
@@ -24,6 +25,9 @@ export const router = createBrowserRouter([
         path: "/login",
         element: <Login />,
     },
+
+    { path: "/forgot-password", element: <ForgotPassword /> },
+    { path: "/reset-password", element: <ResetPassword /> },
 
     {
         path: "/change-password",
