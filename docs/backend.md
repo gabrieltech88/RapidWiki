@@ -67,3 +67,9 @@ Para executar a API localmente, use [Desenvolvimento](development.md). Para gera
 ## Exportação de mapas mentais
 
 `ExportarMapaMentalHandler` solicita um snapshot autorizado pelo mesmo fluxo de consulta dos mapas. Para rascunhos, exige permissão de edição e a versão do agregado. A Infrastructure gera um SVG em memória, usando o catálogo de formas compartilhado com o frontend. O QuestPDF recebe esse SVG produzido internamente e reutiliza cabeçalho, rodapé e configuração de licença dos PDFs de procedimentos. O serviço de mapas aceita até duas gerações simultâneas por processo e aplica prazo cooperativo de 30 segundos. Consulte as [opções e limites](mind-maps.md#exportação-png-e-pdf).
+
+## E-mail e recuperação de senha
+
+A Application define os handlers MediatR de recuperação e a abstração `IEmailService`. A Infrastructure implementa a fila em memória, os templates HTML/texto e o transporte SMTP assíncrono. A dependência MailKit 5.1.0 usa MimeKit.Core 5.1.0, ambas MIT e com target `net10.0`. A mensagem incorpora a imagem institucional como recurso MIME. O serviço usa TLS em `SslOnConnect`, validação padrão de certificado e timeout de 15 segundos por padrão.
+
+SMTP ausente ou indisponível não impede a inicialização da API. A rotina de e-mail registra a classe da falha, mantendo endereços, credenciais, tokens e respostas do servidor SMTP fora dos logs. O worker processa um item por vez e a fila não oferece entrega garantida. Há uma tentativa de envio por item. Uma indisponibilidade do SMTP ou reinicialização pode exigir uma nova solicitação pela interface. A redefinição concluída no banco permanece válida se o aviso de segurança não puder ser entregue. [Configuração local](development.md#smtp-para-recuperação-de-senha)

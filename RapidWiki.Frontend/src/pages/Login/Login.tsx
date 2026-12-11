@@ -10,7 +10,7 @@ import {
     EyeOff,
 } from "lucide-react";
 
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -207,6 +207,7 @@ export function Login() {
                                 )}
                             </button>
                         </div>
+                        <Link className={styles.forgotPasswordLink} to="/forgot-password">Esqueci minha senha</Link>
                     </div>
 
                     {error && (

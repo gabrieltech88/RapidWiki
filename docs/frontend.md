@@ -92,3 +92,7 @@ O tema claro usa o fundo principal `#F7F8FA` e superfícies secundárias brancas
 Páginas e componentes usam CSS Modules, com base e variáveis em `src/styles/`. O editor também usa SCSS modularizado por componente, extensão e nó. `vite.config.ts` carrega o plugin React e resolve `@` para `src/`.
 
 `npm run build` executa `tsc -b && vite build` e produz `dist/`. `npm run lint` executa ESLint, e `npm run preview` serve o build localmente. Use [Desenvolvimento](development.md) para ambiente e comandos e [Publicação](deployment.md) para a integração de produção.
+
+## Recuperação de senha
+
+`/forgot-password` e `/reset-password` são públicas e reutilizam os estilos do login e Axios. O pedido de link exibe a resposta genérica da API. O formulário de redefinição lê o fragmento, limpa a URL, valida os campos e volta ao login com toast após a confirmação. Links inválidos, expirados ou já usados oferecem acesso a uma nova solicitação. O token permanece apenas na memória da página e o referrer da tela usa `no-referrer`.

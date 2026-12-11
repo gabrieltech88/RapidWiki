@@ -11,6 +11,7 @@ using RapidWiki.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var trustRecoveryProxy = builder.AddPasswordRecoveryConfiguration();
 builder.Services.AddInfrastructure(builder.Configuration); 
 builder.Services.AddAutoMapper( cfg => { }, AppDomain.CurrentDomain.GetAssemblies());
 
@@ -58,9 +59,11 @@ var app = builder.Build();
 app.MapControllers();
 app.UseExceptionHandler(_ => {});
 
+if (trustRecoveryProxy) app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
+app.UseRateLimiter();
 
 app.Use(async (context, next) =>
 {

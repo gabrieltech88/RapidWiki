@@ -1,4 +1,7 @@
 using MediatR;
+using Microsoft.AspNetCore.RateLimiting;
+using RapidWiki.Api.Authentication;
+using RapidWiki.Application.PasswordRecovery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RapidWiki.Application.ChangePassword;
@@ -50,6 +53,39 @@ public class AuthController : ControllerBase
     {
         await _sender.Send(request);
         return NoContent();
+    }
+
+    [AllowAnonymous]
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting(PasswordRecoveryConfiguration.RequestPolicy)]
+    [RequestSizeLimit(8192)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
+    {
+        if (!await _sender.Send(request, ct))
+            return Problem(statusCode: 400, title: "Informe um e-mail válido.");
+
+        return Accepted(new { message = "Se o e-mail informado estiver cadastrado, você receberá as instruções para redefinir sua senha." });
+    }
+
+    [AllowAnonymous]
+    [HttpPost("reset-password")]
+    [EnableRateLimiting(PasswordRecoveryConfiguration.ResetPolicy)]
+    [RequestSizeLimit(8192)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken ct)
+    {
+        var status = await _sender.Send(request, ct);
+        if (status == PasswordResetStatus.Success)
+        {
+            await _sender.Send(new SignOutRequest(), CancellationToken.None);
+            return NoContent();
+        }
+
+        var policy = status == PasswordResetStatus.PasswordPolicy;
+        return Problem(statusCode: 400,
+            title: policy ? "A senha não atende aos requisitos de segurança." : "O link de redefinição é inválido ou expirou.",
+            extensions: new Dictionary<string, object?> { ["code"] = policy ? "password_policy" : "invalid_reset_link" });
     }
 
     [Authorize]
